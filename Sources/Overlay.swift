@@ -9,6 +9,67 @@ private struct DragSurface: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
+private struct ResizeHandle: NSViewRepresentable {
+    let onStart: () -> Void
+    let onEnd: (NSRect) -> Void
+
+    class Surface: NSView {
+        var onStart: (() -> Void)?
+        var onEnd: ((NSRect) -> Void)?
+        private var startMouse: NSPoint?
+        private var startFrame: NSRect?
+
+        override func resetCursorRects() {
+            let cursor: NSCursor
+            if #available(macOS 15.0, *) {
+                cursor = .frameResize(position: .bottomRight, directions: .all)
+            } else {
+                cursor = .crosshair
+            }
+            addCursorRect(bounds, cursor: cursor)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            startMouse = NSEvent.mouseLocation
+            startFrame = window.frame
+            onStart?()
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard let window, let startMouse, let startFrame else { return }
+            let now = NSEvent.mouseLocation
+            let dx = now.x - startMouse.x
+            let dy = startMouse.y - now.y
+            let width = min(Preferences.defaultWidgetMaxWidth, max(Preferences.defaultWidgetMinWidth, startFrame.width + dx))
+            let height = min(Preferences.defaultWidgetMaxHeight, max(Preferences.defaultWidgetMinHeight, startFrame.height + dy))
+            let origin = NSPoint(x: startFrame.minX, y: startFrame.maxY - height)
+            window.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)).integral, display: true)
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            defer {
+                startMouse = nil
+                startFrame = nil
+            }
+            guard let window, startFrame != nil else { return }
+            onEnd?(window.frame)
+        }
+    }
+
+    func makeNSView(context: Context) -> Surface {
+        let view = Surface()
+        view.onStart = onStart
+        view.onEnd = onEnd
+        return view
+    }
+
+    func updateNSView(_ view: Surface, context: Context) {
+        view.onStart = onStart
+        view.onEnd = onEnd
+    }
+}
+
 private struct Cover: View {
     let url: URL?
     let preview: Bool
@@ -70,8 +131,11 @@ private struct DesktopBlur: NSViewRepresentable {
 
 struct Overlay: View {
     @ObservedObject var player: Player
+    var onResizeStart: (() -> Void)? = nil
+    var onResizeEnd: ((NSRect) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var hoveringWidget = false
     private var prefs: Preferences { player.prefs }
     private var shade: Double { reduceTransparency && prefs.background > 0 ? 1 : prefs.background }
 
@@ -80,23 +144,48 @@ struct Overlay: View {
             if prefs.mode == .widget {
                 widget
             } else if prefs.mode == .subtitle {
-                Text(player.subtitle)
-                    .font(.system(size: prefs.size, weight: .semibold))
-                    .tracking(-prefs.size * 0.016)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2).minimumScaleFactor(0.6)
-                    .foregroundStyle(.white)
-                    .shadow(color: .black, radius: 2, y: 1)
-                    .shadow(color: .black.opacity(0.8), radius: 6, y: 2)
-                    .padding(12)
-                    .id(player.subtitle)
-                    .transition(.opacity)
+                subtitleView
             }
         }
         .opacity(prefs.opacity)
         .animation(reduceMotion ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.24), value: player.current)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var subtitleView: some View {
+        let raw = player.subtitle
+        let text = prefs.subtitleUppercase ? raw.uppercased() : raw
+        let font = FontCatalog.swiftUIFont(
+            family: prefs.subtitleFont,
+            size: prefs.size,
+            weight: prefs.subtitleWeight,
+            italic: prefs.subtitleItalic
+        )
+        let shadowAlpha = prefs.subtitleShadow ? prefs.subtitleShadowOpacity : 0
+        let shadowColor = prefs.subtitleShadowColor.color.opacity(shadowAlpha)
+        let radius = prefs.subtitleShadow ? prefs.subtitleShadowRadius : 0
+        return Text(text)
+            .font(font)
+            .tracking(prefs.subtitleTracking)
+            .multilineTextAlignment(prefs.subtitleAlignment.swiftUI)
+            .lineLimit(2)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(prefs.subtitleColor.color)
+            .shadow(color: shadowColor.opacity(min(1, shadowAlpha * 1.15)), radius: max(0, radius * 0.35), y: 1)
+            .shadow(color: shadowColor, radius: radius, y: 2)
+            .padding(.horizontal, prefs.subtitleBackground > 0 ? 18 : 12)
+            .padding(.vertical, prefs.subtitleBackground > 0 ? 8 : 12)
+            .background {
+                if prefs.subtitleBackground > 0 {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.black.opacity(prefs.subtitleBackground))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: prefs.subtitleAlignment.frame)
+            .padding(.horizontal, 12)
+            .id(text)
+            .transition(.opacity)
     }
 
     private func control(_ icon: String, _ action: Transport, _ label: String) -> some View {
@@ -152,19 +241,52 @@ struct Overlay: View {
             .opacity(shade)
             .allowsHitTesting(false)
         }
+        .overlay(alignment: .bottomTrailing) {
+            ZStack(alignment: .bottomTrailing) {
+                Path { path in
+                    path.move(to: CGPoint(x: 9, y: 16))
+                    path.addLine(to: CGPoint(x: 16, y: 9))
+                    path.move(to: CGPoint(x: 13, y: 16))
+                    path.addLine(to: CGPoint(x: 16, y: 13))
+                }
+                .stroke(Color.petal.opacity(hoveringWidget ? 0.55 : 0),
+                        style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                .frame(width: 20, height: 20)
+                .padding(.trailing, 7)
+                .padding(.bottom, 7)
+                .allowsHitTesting(false)
+
+                ResizeHandle(
+                    onStart: { onResizeStart?() },
+                    onEnd: { frame in onResizeEnd?(frame) }
+                )
+                .frame(width: 22, height: 22)
+                .help("Drag to resize")
+            }
+            .animation(.easeOut(duration: 0.15), value: hoveringWidget)
+        }
+        .onHover { hoveringWidget = $0 }
     }
 
     @ViewBuilder private var verse: some View {
-        let size = prefs.size * 0.92
+        let size = prefs.widgetSize * 0.92
         let current = player.adjacent(0)
+        let activeColor = prefs.widgetColor?.color ?? (shade < 0.45 ? Color.white : .lavender)
+        let activeFont = FontCatalog.swiftUIFont(
+            family: prefs.widgetFont,
+            size: size,
+            weight: prefs.widgetWeight,
+            italic: prefs.widgetItalic
+        )
+        let lineLimit = prefs.resolvedWidgetHeight >= 260 ? 3 : 2
         if !current.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
                 neighbor(-1, size)
                 Text(current)
-                    .font(.system(size: size, weight: .semibold))
+                    .font(activeFont)
                     .tracking(-size * 0.02)
-                    .foregroundStyle(shade < 0.45 ? Color.white : .lavender)
-                    .lineLimit(2).minimumScaleFactor(0.6)
+                    .foregroundStyle(activeColor)
+                    .lineLimit(lineLimit).minimumScaleFactor(0.6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(player.current)
                     .transition(.opacity.combined(with: .offset(y: 4)))
@@ -175,7 +297,12 @@ struct Overlay: View {
                 if player.adjacent(1).isEmpty { Image(systemName: "music.note") }
                 else { Text(player.adjacent(1)) }
             }
-            .font(.system(size: size * 0.8, weight: .medium))
+            .font(FontCatalog.swiftUIFont(
+                family: prefs.widgetFont,
+                size: size * 0.8,
+                weight: prefs.widgetWeight == .heavy ? .semibold : .medium,
+                italic: prefs.widgetItalic
+            ))
             .foregroundStyle(Color.petal.opacity(0.76)).lineLimit(2)
         } else {
             Text(player.notice).font(.system(size: 15, weight: .medium))
@@ -184,8 +311,14 @@ struct Overlay: View {
     }
 
     private func neighbor(_ delta: Int, _ size: CGFloat) -> some View {
-        Text(player.adjacent(delta))
-            .font(.system(size: size * 0.70, weight: .medium))
+        let neighborWeight: LyricWeight = prefs.widgetWeight == .heavy ? .semibold : .medium
+        return Text(player.adjacent(delta))
+            .font(FontCatalog.swiftUIFont(
+                family: prefs.widgetFont,
+                size: size * 0.70,
+                weight: neighborWeight,
+                italic: prefs.widgetItalic
+            ))
             .lineLimit(1).foregroundStyle(Color.petal.opacity(0.68))
             .frame(height: size * 0.88, alignment: .leading)
     }
@@ -196,6 +329,7 @@ struct Overlay: View {
     private let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
     private var moving = false
+    private var resizing = false
     private var placing = false
     private var previous: Preferences?
     var window: NSPanel { panel }
@@ -210,7 +344,16 @@ struct Overlay: View {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: Overlay(player: player))
+        let overlay = Overlay(
+            player: player,
+            onResizeStart: { [weak self] in self?.resizing = true },
+            onResizeEnd: { [weak self] frame in
+                guard let self else { return }
+                self.resizing = false
+                self.persistWidgetFrame(frame)
+            }
+        )
+        panel.contentView = NSHostingView(rootView: overlay)
         panel.delegate = self
         NotificationCenter.default.addObserver(self, selector: #selector(reposition),
                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
@@ -223,24 +366,41 @@ struct Overlay: View {
             previous = nil
             return
         }
-        if previous?.mode != p.mode || previous?.size != p.size || previous?.width != p.width ||
-            previous?.elevation != p.elevation || previous?.origin != p.origin {
+        if previous?.mode != p.mode ||
+            previous?.size != p.size ||
+            previous?.width != p.width ||
+            previous?.widgetSize != p.widgetSize ||
+            previous?.widgetHeight != p.widgetHeight ||
+            previous?.elevation != p.elevation ||
+            previous?.origin != p.origin ||
+            previous?.subtitleShadowRadius != p.subtitleShadowRadius ||
+            previous?.subtitleBackground != p.subtitleBackground {
             reposition()
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
     }
 
     @objc private func reposition() {
-        guard !moving, let screen = NSScreen.screens.first else { return }
+        guard !moving, !resizing, let screen = NSScreen.screens.first else { return }
         let p = player.prefs
         previous = p
         placing = true
         defer { placing = false }
-        panel.ignoresMouseEvents = p.mode != .widget
+        let isWidget = p.mode == .widget
+        panel.ignoresMouseEvents = !isWidget
+        if isWidget {
+            panel.styleMask.insert(.resizable)
+            panel.minSize = NSSize(width: Preferences.defaultWidgetMinWidth, height: Preferences.defaultWidgetMinHeight)
+            panel.maxSize = NSSize(width: Preferences.defaultWidgetMaxWidth, height: Preferences.defaultWidgetMaxHeight)
+        } else {
+            panel.styleMask.remove(.resizable)
+            panel.minSize = .zero
+            panel.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        }
         var area = screen.visibleFrame
         let frame: NSRect
-        if p.mode == .widget {
-            let size = NSSize(width: p.width, height: 106 + p.size * 4.32)
+        if isWidget {
+            let size = NSSize(width: p.width, height: p.resolvedWidgetHeight)
             var origin = p.origin ?? NSPoint(x: area.maxX - size.width - 24, y: area.minY + 28)
             let rect = NSRect(origin: origin, size: size)
             if let target = NSScreen.screens.max(by: { $0.frame.intersection(rect).area < $1.frame.intersection(rect).area }) {
@@ -250,19 +410,41 @@ struct Overlay: View {
             origin.y = max(area.minY, min(area.maxY - size.height, origin.y))
             frame = NSRect(origin: origin, size: size)
         } else {
-            let height = p.size * 3 + 22
-            let width = min(1160, area.width * 0.9)
-            frame = NSRect(x: area.midX - width / 2, y: area.minY + (area.height - height) * p.elevation,
+            let extraShadow = max(0.0, p.subtitleShadowRadius * 2.0)
+            let extraPill = p.subtitleBackground > 0 ? 12.0 : 0.0
+            let height: CGFloat = CGFloat(p.size * 3.0 + 22.0 + extraShadow + extraPill)
+            let width = min(1160.0, area.width * 0.9)
+            frame = NSRect(x: area.midX - width / 2.0, y: area.minY + (area.height - height) * CGFloat(p.elevation),
                            width: width, height: height)
         }
         panel.setFrame(frame.integral, display: true)
     }
 
-    func windowWillMove(_ notification: Notification) { moving = !placing }
+    private func persistWidgetFrame(_ frame: NSRect) {
+        guard player.prefs.mode == .widget else { return }
+        let width = min(Preferences.defaultWidgetMaxWidth, max(Preferences.defaultWidgetMinWidth, frame.width))
+        let height = min(Preferences.defaultWidgetMaxHeight, max(Preferences.defaultWidgetMinHeight, frame.height))
+        var next = player.prefs
+        next.width = width
+        next.widgetHeight = height
+        next.origin = frame.origin
+        if next != player.prefs {
+            previous = next
+            player.prefs = next
+        }
+    }
+
+    func windowWillMove(_ notification: Notification) { moving = !placing && !resizing }
     func windowDidMove(_ notification: Notification) {
-        guard !placing && player.prefs.mode == .widget else { return }
+        guard !placing && !resizing && player.prefs.mode == .widget else { return }
         moving = false
         if player.prefs.origin != panel.frame.origin { player.prefs.origin = panel.frame.origin }
+    }
+    func windowWillStartLiveResize(_ notification: Notification) { resizing = !placing }
+    func windowDidEndLiveResize(_ notification: Notification) {
+        guard !placing && player.prefs.mode == .widget else { return }
+        resizing = false
+        persistWidgetFrame(panel.frame)
     }
 }
 

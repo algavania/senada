@@ -14,9 +14,9 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 
 ## Features
 
-- **Subtitle mode**: Transparent, click-through lyrics overlay positioned over your desktop.
-- **Widget mode**: Floating lyrics panel with album artwork, playback controls, adjustable width and background opacity, and drag-to-move positioning.
-- **Cross-app Touch Bar lyrics**: Keep synced lyrics on your Touch Bar even when Desktop display is set to **Off** and as you switch apps (requires a Mac with a Touch Bar).
+- **Subtitle mode**: Transparent, click-through lyrics overlay with customizable font family, weight/style, italic, uppercase, alignment, size (`14–72 pt`), letter spacing, opacity, optional backdrop pill, drop shadow (toggle, color, opacity, blur), and vertical position.
+- **Widget mode**: Floating, resizable lyrics panel with album artwork, playback controls, customizable font family, weight/style, italic, independent text size (`14–48 pt`), text color (or automatic contrast), opacity, background opacity, width (`280–960 pt`), height (`150–640 pt` or auto), and drag-to-move positioning.
+- **Cross-app Touch Bar lyrics**: Keep synced lyrics on your Touch Bar even when Desktop display is set to **Off** and as you switch apps (requires a Mac with a Touch Bar). Customize font family, text size (`11–22 pt`), text color, and playback buttons.
 - **Native menu bar popover**: Adapts to system Light and Dark appearance with native macOS controls.
 - **Global shortcut**: Press `Control + Option + L` to hide or show lyrics across displays. Pausing Spotify automatically hides the overlay and releases the Touch Bar.
 - **Lyric timing offset**: Adjust global sync offset from `-4.0 s` to `+4.0 s` when lyrics run early or late.
@@ -36,11 +36,11 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 3. Click the **S** icon in the menu bar:
    - Choose **Off**, **Subtitle**, or **Widget** under **Desktop**.
    - Toggle **Touch Bar** independently (it works even when Desktop is **Off**).
-   - Open **Appearance** to customize text size, opacity, width/background (Widget), or height (Subtitle).
+   - Open **Appearance** to switch between **Subtitle**, **Widget**, and **Touch Bar** tabs and customize fonts, styles, colors, shadows, opacity, backdrop, and dimensions (with a per-tab **Reset** button).
    - Open **Lyric timing** to shift sync offset if lyrics appear early or late.
    - Click **Hide lyrics** (`⌃⌥L`) to toggle all lyric displays.
    - Open the gear menu for **Preview lyrics**, **Touch Bar playback buttons**, playback controls, and **Quit Senada** (`⌘Q`).
-4. In **Widget** mode, drag the track title or cover art to reposition the panel.
+4. In **Widget** mode, drag the track title or cover art to reposition the panel, and drag the edges or bottom-right corner handle to resize it.
 
 ## Download
 

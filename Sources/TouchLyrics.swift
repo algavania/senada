@@ -3,6 +3,10 @@ import AppKit
 private final class ScrollingLine: NSView {
     private var started = 0.0
     private var content = NSAttributedString()
+    private var currentLine = ""
+    private var currentFont = ""
+    private var currentSize = 16.0
+    private var currentColor = RGBColor.lavender
     private var timer: Timer?
     var tap: (() -> Void)?
     var swipe: ((Bool) -> Void)?
@@ -20,14 +24,21 @@ private final class ScrollingLine: NSView {
         startX = event.touches(matching: .began, in: self).first?.location(in: self).x
     }
 
-    func set(_ line: String) {
-        guard content.string != line else { return }
+    func set(_ line: String, fontFamily: String, fontSize: Double, color: RGBColor) {
+        let styleChanged = currentFont != fontFamily || currentSize != fontSize || currentColor != color
+        guard currentLine != line || styleChanged else { return }
+        let lineChanged = currentLine != line
+        currentLine = line
+        currentFont = fontFamily
+        currentSize = fontSize
+        currentColor = color
+        let font = FontCatalog.nsFont(family: fontFamily, size: CGFloat(fontSize), weight: .semibold, italic: false)
         content = NSAttributedString(string: line, attributes: [
-            .font: NSFont.systemFont(ofSize: 16, weight: .semibold),
-            .foregroundColor: NSColor(srgbRed: 197/255, green: 173/255, blue: 1, alpha: 1)
+            .font: font,
+            .foregroundColor: color.nsColor
         ])
         setAccessibilityLabel(line)
-        started = ProcessInfo.processInfo.systemUptime
+        if lineChanged { started = ProcessInfo.processInfo.systemUptime }
         updateTimer()
         needsDisplay = true
     }
@@ -111,7 +122,7 @@ private final class ScrollingLine: NSView {
         if presented { _ = SenadaSetBar(bar, false) }
         presented = false
         checked = false
-        line.set("")
+        line.set("", fontFamily: player.prefs.touchFont, fontSize: player.prefs.touchSize, color: player.prefs.touchColor)
     }
 
     func update() {
@@ -124,7 +135,7 @@ private final class ScrollingLine: NSView {
         for button in buttons.prefix(3) where button.isHidden == player.prefs.controls {
             button.isHidden = !player.prefs.controls
         }
-        line.set(player.text)
+        line.set(player.text, fontFamily: player.prefs.touchFont, fontSize: player.prefs.touchSize, color: player.prefs.touchColor)
         if !presented && !checked {
             presented = SenadaSetBar(bar, true)
             since = ProcessInfo.processInfo.systemUptime

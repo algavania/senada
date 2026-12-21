@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import SwiftUI
 
 enum Mode: String, Codable, CaseIterable {
     case off = "Off", subtitle = "Subtitle", widget = "Widget"
@@ -12,7 +13,144 @@ enum Mode: String, Codable, CaseIterable {
     }
 }
 
-struct Preferences: Codable {
+enum LyricWeight: String, Codable, CaseIterable {
+    case light = "Light"
+    case regular = "Regular"
+    case medium = "Medium"
+    case semibold = "Semibold"
+    case bold = "Bold"
+    case heavy = "Heavy"
+
+    var swiftUI: Font.Weight {
+        switch self {
+        case .light: return .light
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        case .heavy: return .heavy
+        }
+    }
+
+    var nsWeight: NSFont.Weight {
+        switch self {
+        case .light: return .light
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        case .heavy: return .heavy
+        }
+    }
+
+    var appKitScale: Int {
+        switch self {
+        case .light: return 3
+        case .regular: return 5
+        case .medium: return 6
+        case .semibold: return 8
+        case .bold: return 9
+        case .heavy: return 11
+        }
+    }
+}
+
+enum LyricAlignment: String, Codable, CaseIterable {
+    case leading = "Left"
+    case center = "Center"
+    case trailing = "Right"
+
+    var swiftUI: TextAlignment {
+        switch self {
+        case .leading: return .leading
+        case .center: return .center
+        case .trailing: return .trailing
+        }
+    }
+
+    var frame: Alignment {
+        switch self {
+        case .leading: return .leading
+        case .center: return .center
+        case .trailing: return .trailing
+        }
+    }
+}
+
+struct RGBColor: Codable, Equatable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    static let white = RGBColor(red: 1, green: 1, blue: 1)
+    static let black = RGBColor(red: 0, green: 0, blue: 0)
+    static let lavender = RGBColor(red: 197.0 / 255.0, green: 173.0 / 255.0, blue: 1)
+
+    var color: Color {
+        Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
+    }
+
+    var nsColor: NSColor {
+        NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
+    }
+
+    init(red: Double, green: Double, blue: Double) {
+        self.red = min(1, max(0, red))
+        self.green = min(1, max(0, green))
+        self.blue = min(1, max(0, blue))
+    }
+
+    init(_ color: Color) {
+        let converted = NSColor(color).usingColorSpace(.sRGB) ?? .white
+        self.red = Double(converted.redComponent)
+        self.green = Double(converted.greenComponent)
+        self.blue = Double(converted.blueComponent)
+    }
+}
+
+enum FontCatalog {
+    static let preferred = ["Avenir Next", "Charter", "Georgia", "Helvetica Neue", "Menlo", "SF Mono"]
+
+    static let families: [String] = {
+        NSFontManager.shared.availableFontFamilies
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }()
+
+    static let featuredFamilies: [String] = {
+        let available = Set(families)
+        return preferred.filter { available.contains($0) }
+    }()
+
+    static func swiftUIFont(family: String, size: CGFloat, weight: LyricWeight, italic: Bool) -> Font {
+        if family.isEmpty {
+            let base = Font.system(size: size, weight: weight.swiftUI)
+            return italic ? base.italic() : base
+        }
+        return Font(nsFont(family: family, size: size, weight: weight, italic: italic))
+    }
+
+    static func nsFont(family: String, size: CGFloat, weight: LyricWeight, italic: Bool) -> NSFont {
+        let manager = NSFontManager.shared
+        if !family.isEmpty {
+            let traits: NSFontTraitMask = italic ? .italicFontMask : []
+            if let font = manager.font(withFamily: family, traits: traits, weight: weight.appKitScale, size: size) {
+                return font
+            }
+            if let fallback = NSFont(name: family, size: size) {
+                return italic ? manager.convert(fallback, toHaveTrait: .italicFontMask) : fallback
+            }
+        }
+        let sys = NSFont.systemFont(ofSize: size, weight: weight.nsWeight)
+        return italic ? manager.convert(sys, toHaveTrait: .italicFontMask) : sys
+    }
+}
+
+struct Preferences: Codable, Equatable {
+    static let defaultWidgetMinWidth = 280.0
+    static let defaultWidgetMaxWidth = 960.0
+    static let defaultWidgetMinHeight = 150.0
+    static let defaultWidgetMaxHeight = 640.0
+
     var mode: Mode = .subtitle
     var touch = true
     var controls = true
@@ -23,6 +161,118 @@ struct Preferences: Codable {
     var offset = 0.0
     var width = 354.0
     var origin: CGPoint?
+
+    // Subtitle customization
+    var subtitleFont = ""
+    var subtitleWeight: LyricWeight = .semibold
+    var subtitleItalic = false
+    var subtitleColor: RGBColor = .white
+    var subtitleShadow = true
+    var subtitleShadowColor: RGBColor = .black
+    var subtitleShadowOpacity = 0.85
+    var subtitleShadowRadius = 6.0
+    var subtitleTracking = -0.4
+    var subtitleAlignment: LyricAlignment = .center
+    var subtitleUppercase = false
+    var subtitleBackground = 0.0
+
+    // Widget customization
+    var widgetFont = ""
+    var widgetSize = 25.0
+    var widgetWeight: LyricWeight = .semibold
+    var widgetItalic = false
+    var widgetColor: RGBColor? = nil
+    var widgetHeight: Double? = nil
+
+    // Touch Bar customization
+    var touchFont = ""
+    var touchSize = 16.0
+    var touchColor: RGBColor = .lavender
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decodeIfPresent(Mode.self, forKey: .mode) ?? .subtitle
+        touch = try c.decodeIfPresent(Bool.self, forKey: .touch) ?? true
+        controls = try c.decodeIfPresent(Bool.self, forKey: .controls) ?? true
+        size = try c.decodeIfPresent(Double.self, forKey: .size) ?? 25.0
+        opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? 1.0
+        background = try c.decodeIfPresent(Double.self, forKey: .background) ?? 0.90
+        elevation = try c.decodeIfPresent(Double.self, forKey: .elevation) ?? 0.09
+        offset = try c.decodeIfPresent(Double.self, forKey: .offset) ?? 0.0
+        width = try c.decodeIfPresent(Double.self, forKey: .width) ?? 354.0
+        origin = try c.decodeIfPresent(CGPoint.self, forKey: .origin)
+
+        subtitleFont = try c.decodeIfPresent(String.self, forKey: .subtitleFont) ?? ""
+        subtitleWeight = try c.decodeIfPresent(LyricWeight.self, forKey: .subtitleWeight) ?? .semibold
+        subtitleItalic = try c.decodeIfPresent(Bool.self, forKey: .subtitleItalic) ?? false
+        subtitleColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleColor) ?? .white
+        subtitleShadow = try c.decodeIfPresent(Bool.self, forKey: .subtitleShadow) ?? true
+        subtitleShadowColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleShadowColor) ?? .black
+        subtitleShadowOpacity = try c.decodeIfPresent(Double.self, forKey: .subtitleShadowOpacity) ?? 0.85
+        subtitleShadowRadius = try c.decodeIfPresent(Double.self, forKey: .subtitleShadowRadius) ?? 6.0
+        subtitleTracking = try c.decodeIfPresent(Double.self, forKey: .subtitleTracking) ?? -0.4
+        subtitleAlignment = try c.decodeIfPresent(LyricAlignment.self, forKey: .subtitleAlignment) ?? .center
+        subtitleUppercase = try c.decodeIfPresent(Bool.self, forKey: .subtitleUppercase) ?? false
+        subtitleBackground = try c.decodeIfPresent(Double.self, forKey: .subtitleBackground) ?? 0.0
+
+        widgetFont = try c.decodeIfPresent(String.self, forKey: .widgetFont) ?? ""
+        widgetSize = try c.decodeIfPresent(Double.self, forKey: .widgetSize) ?? size
+        widgetWeight = try c.decodeIfPresent(LyricWeight.self, forKey: .widgetWeight) ?? .semibold
+        widgetItalic = try c.decodeIfPresent(Bool.self, forKey: .widgetItalic) ?? false
+        widgetColor = try c.decodeIfPresent(RGBColor.self, forKey: .widgetColor)
+        widgetHeight = try c.decodeIfPresent(Double.self, forKey: .widgetHeight)
+
+        touchFont = try c.decodeIfPresent(String.self, forKey: .touchFont) ?? ""
+        touchSize = try c.decodeIfPresent(Double.self, forKey: .touchSize) ?? 16.0
+        touchColor = try c.decodeIfPresent(RGBColor.self, forKey: .touchColor) ?? .lavender
+    }
+
+    static func defaultWidgetHeight(for fontSize: Double) -> Double {
+        106 + fontSize * 4.32
+    }
+
+    var resolvedWidgetHeight: Double {
+        min(Self.defaultWidgetMaxHeight, max(Self.defaultWidgetMinHeight, widgetHeight ?? Self.defaultWidgetHeight(for: widgetSize)))
+    }
+
+    mutating func resetSubtitle() {
+        size = 25.0
+        opacity = 1.0
+        elevation = 0.09
+        subtitleFont = ""
+        subtitleWeight = .semibold
+        subtitleItalic = false
+        subtitleColor = .white
+        subtitleShadow = true
+        subtitleShadowColor = .black
+        subtitleShadowOpacity = 0.85
+        subtitleShadowRadius = 6.0
+        subtitleTracking = -0.4
+        subtitleAlignment = .center
+        subtitleUppercase = false
+        subtitleBackground = 0.0
+    }
+
+    mutating func resetWidget() {
+        opacity = 1.0
+        background = 0.90
+        width = 354.0
+        widgetHeight = nil
+        widgetFont = ""
+        widgetSize = 25.0
+        widgetWeight = .semibold
+        widgetItalic = false
+        widgetColor = nil
+    }
+
+    mutating func resetTouch() {
+        touchFont = ""
+        touchSize = 16.0
+        touchColor = .lavender
+        controls = true
+    }
 }
 
 @MainActor final class Player: ObservableObject {
