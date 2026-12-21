@@ -1,0 +1,81 @@
+# Senada
+
+A native macOS menu bar app for displaying synced Spotify Desktop lyrics while you work in other apps.
+
+<!-- Add screenshots here once captured, e.g. docs/popover.png, docs/widget.png, docs/subtitle.png -->
+
+## Features
+
+- **Subtitle mode**: Transparent, click-through lyrics overlay positioned over your desktop.
+- **Widget mode**: Floating lyrics panel with album artwork, playback controls, adjustable width and background opacity, and drag-to-move positioning.
+- **Cross-app Touch Bar lyrics**: Keep synced lyrics on your Touch Bar even when Desktop display is set to **Off** and as you switch apps (requires a Mac with a Touch Bar).
+- **Native menu bar popover**: Adapts to system Light and Dark appearance with native macOS controls.
+- **Global shortcut**: Press `Control + Option + L` to hide or show lyrics across displays. Pausing Spotify automatically hides the overlay and releases the Touch Bar.
+- **Lyric timing offset**: Adjust global sync offset from `-4.0 s` to `+4.0 s` when lyrics run early or late.
+- **Local preview mode**: Test appearance and timing with the built-in sample track (*Selepas Hujan*) without changing Spotify playback.
+
+## Requirements
+
+- macOS 14.0 or later (built and tested on Apple Silicon, macOS 26.0.1)
+- Spotify Desktop
+- Xcode (to build from source)
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (optional — only needed if you modify `project.yml` or add/remove source files)
+
+## Usage
+
+1. Launch **Spotify Desktop** and **Senada**.
+2. Grant Automation permission when macOS prompts so Senada can read playback state and control Spotify. You can change this later in **System Settings → Privacy & Security → Automation → Senada → Spotify**.
+3. Click the **S** icon in the menu bar:
+   - Choose **Off**, **Subtitle**, or **Widget** under **Desktop**.
+   - Toggle **Touch Bar** independently (it works even when Desktop is **Off**).
+   - Open **Appearance** to customize text size, opacity, width/background (Widget), or height (Subtitle).
+   - Open **Lyric timing** to shift sync offset if lyrics appear early or late.
+   - Click **Hide lyrics** (`⌃⌥L`) to toggle all lyric displays.
+   - Open the gear menu for **Preview lyrics**, **Touch Bar playback buttons**, playback controls, and **Quit Senada** (`⌘Q`).
+4. In **Widget** mode, drag the track title or cover art to reposition the panel.
+
+## Build from source
+
+Open `Senada.xcodeproj` in Xcode, or build the Release app bundle (`arm64`) from the project root:
+
+```sh
+./build.sh
+open build/Build/Products/Release/Senada.app
+```
+
+Notes:
+- The Xcode project is included. Run `xcodegen generate` after changing `project.yml` or adding/removing source files.
+- If you fork or sign the app yourself, update `PRODUCT_BUNDLE_IDENTIFIER` in `project.yml` and regenerate the Xcode project.
+- Close any older running instance before launching a newly built version.
+- Builds produced by `./build.sh` are **ad-hoc signed** (`-`). If you share or download an ad-hoc build outside your own Mac, macOS Gatekeeper may block it until approved in **System Settings → Privacy & Security → Open Anyway**, and macOS may prompt for Spotify Automation permission again after rebuilding.
+
+### Regenerating the app icon
+
+The app icon, menu bar mark, and widget placeholder artwork share the vector shape defined in `Sources/Lembayung.swift`. After modifying it, regenerate `Sources/Senada.icns` before building:
+
+```sh
+./Tools/icon.sh
+```
+
+## Verification
+
+```sh
+./Tests/test.sh            # Offline LRC parsing and line-matching tests
+./Tests/test.sh --network  # Verifies LRCLIB lookup against one sample track
+./Tests/smoke.sh --render  # Renders settings and widget snapshots into build/ without taking over the Touch Bar
+./Tests/smoke.sh           # Full smoke test using local preview (switches focus to Finder/VS Code if open)
+```
+
+Close any running instance of Senada before running `./Tests/smoke.sh` on a Touch Bar Mac.
+
+## Privacy & limitations
+
+- **Apple Events**: Senada reads the current track metadata and playback position from Spotify Desktop via Apple Events and sends play/pause, previous, and next commands.
+- **Album artwork**: Widget mode fetches cover art over HTTPS from Spotify CDN URLs. If unavailable, Senada shows the **S** monogram.
+- **Lyrics lookup**: Track title, artist, album, and duration are sent to [LRCLIB](https://lrclib.net/docs). No account, Spotify API token, or microphone access is required. Results are cached in memory; user preferences are stored in `UserDefaults`.
+- **Sync availability**: Line-by-line sync depends on LRCLIB data. When only unsynced lyrics are available, use the **Read** link in the popover status row to view them.
+- **Touch Bar private API**: Cross-app Touch Bar display relies on private AppKit APIs (`Sources/Bridge.m`) with runtime selector checks. macOS may reclaim the Touch Bar or change these APIs in future updates; toggle **Touch Bar** off and on if needed. Desktop modes continue to work if the API is unavailable.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

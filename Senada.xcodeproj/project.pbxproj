@@ -1,0 +1,342 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		040B7868BBBD6B036DD2F93D /* Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2626A1C3893D6D1ACCED98E /* Settings.swift */; };
+		17B7BE66C24AF4D76CAF01DA /* Bridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 6713FBEA23DB3DEF0010D14C /* Bridge.m */; };
+		220CB16AC32CAEF302E2DF2C /* Lembayung.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15CB5765EAFE2DB8A06C3873 /* Lembayung.swift */; };
+		31E844674C0E8823171DBBFB /* TouchLyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB8CF1B579BC31A2859A1142 /* TouchLyrics.swift */; };
+		3A526445EA7A7F46760BEB18 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6399C9A559AB3F442774F4B /* App.swift */; };
+		3C4E6B2C3C142EDCC51A97E1 /* Senada.icns in Resources */ = {isa = PBXBuildFile; fileRef = 7FAA3790F30802A3F687C413 /* Senada.icns */; };
+		66F6186668BF22A8F2F3C42F /* Spotify.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE5FBC2F1CF110C25DF4E7D5 /* Spotify.swift */; };
+		7CED34DE1A028DDEB7902E39 /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09EC7A6714CDF7205553784C /* Overlay.swift */; };
+		9A03B190EB192BB2BCA49C9E /* Lyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0D27ED37B6AA8709DB2825 /* Lyrics.swift */; };
+		D0EF9937A6D73DEB04D791B5 /* Player.swift in Sources */ = {isa = PBXBuildFile; fileRef = 414E8F0C3EAF4F8C26E406E2 /* Player.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		09EC7A6714CDF7205553784C /* Overlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay.swift; sourceTree = "<group>"; };
+		0E9D2263D1AC2D3CC105F8F3 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
+		15CB5765EAFE2DB8A06C3873 /* Lembayung.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lembayung.swift; sourceTree = "<group>"; };
+		414E8F0C3EAF4F8C26E406E2 /* Player.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Player.swift; sourceTree = "<group>"; };
+		6713FBEA23DB3DEF0010D14C /* Bridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Bridge.m; sourceTree = "<group>"; };
+		7FAA3790F30802A3F687C413 /* Senada.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Senada.icns; sourceTree = "<group>"; };
+		9A0D27ED37B6AA8709DB2825 /* Lyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyrics.swift; sourceTree = "<group>"; };
+		A1F4EC8FFC357AA09B5197CB /* Senada.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Senada.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB8CF1B579BC31A2859A1142 /* TouchLyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchLyrics.swift; sourceTree = "<group>"; };
+		BE5FBC2F1CF110C25DF4E7D5 /* Spotify.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spotify.swift; sourceTree = "<group>"; };
+		C6399C9A559AB3F442774F4B /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		F2626A1C3893D6D1ACCED98E /* Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		3A16288E7F555203ACB6D8E8 = {
+			isa = PBXGroup;
+			children = (
+				D1E8F339544EA5D178D7539C /* Sources */,
+				D0CDDBE51C04D13007AE2BD1 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D0CDDBE51C04D13007AE2BD1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A1F4EC8FFC357AA09B5197CB /* Senada.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D1E8F339544EA5D178D7539C /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				C6399C9A559AB3F442774F4B /* App.swift */,
+				0E9D2263D1AC2D3CC105F8F3 /* Bridge.h */,
+				6713FBEA23DB3DEF0010D14C /* Bridge.m */,
+				15CB5765EAFE2DB8A06C3873 /* Lembayung.swift */,
+				9A0D27ED37B6AA8709DB2825 /* Lyrics.swift */,
+				09EC7A6714CDF7205553784C /* Overlay.swift */,
+				414E8F0C3EAF4F8C26E406E2 /* Player.swift */,
+				7FAA3790F30802A3F687C413 /* Senada.icns */,
+				F2626A1C3893D6D1ACCED98E /* Settings.swift */,
+				BE5FBC2F1CF110C25DF4E7D5 /* Spotify.swift */,
+				BB8CF1B579BC31A2859A1142 /* TouchLyrics.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		50A39DF5459ACA98A07149B5 /* Senada */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 88B953C16468FBC055AC92FB /* Build configuration list for PBXNativeTarget "Senada" */;
+			buildPhases = (
+				F8114BD0E458768D280E1CC4 /* Sources */,
+				5BD464916AFA13E4DA6EECA2 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Senada;
+			packageProductDependencies = (
+			);
+			productName = Senada;
+			productReference = A1F4EC8FFC357AA09B5197CB /* Senada.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E21975B899DBAC5A51F2200E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					50A39DF5459ACA98A07149B5 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = CFE39BECF31B019C30585D91 /* Build configuration list for PBXProject "Senada" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3A16288E7F555203ACB6D8E8;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = D0CDDBE51C04D13007AE2BD1 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				50A39DF5459ACA98A07149B5 /* Senada */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5BD464916AFA13E4DA6EECA2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3C4E6B2C3C142EDCC51A97E1 /* Senada.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F8114BD0E458768D280E1CC4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A526445EA7A7F46760BEB18 /* App.swift in Sources */,
+				17B7BE66C24AF4D76CAF01DA /* Bridge.m in Sources */,
+				220CB16AC32CAEF302E2DF2C /* Lembayung.swift in Sources */,
+				9A03B190EB192BB2BCA49C9E /* Lyrics.swift in Sources */,
+				7CED34DE1A028DDEB7902E39 /* Overlay.swift in Sources */,
+				D0EF9937A6D73DEB04D791B5 /* Player.swift in Sources */,
+				040B7868BBBD6B036DD2F93D /* Settings.swift in Sources */,
+				66F6186668BF22A8F2F3C42F /* Spotify.swift in Sources */,
+				31E844674C0E8823171DBBFB /* TouchLyrics.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		072F91E7F16C6D52EF13B60E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.algavania.Senada;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		262DEF6738A3C80991412F2D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = Senada.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OBJC_BRIDGING_HEADER = Sources/Bridge.h;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		664CE79929AA7B68B3B457FC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.algavania.Senada;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		EDB975B40E434DBDEC12BA05 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = Senada.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OBJC_BRIDGING_HEADER = Sources/Bridge.h;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		88B953C16468FBC055AC92FB /* Build configuration list for PBXNativeTarget "Senada" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				072F91E7F16C6D52EF13B60E /* Debug */,
+				664CE79929AA7B68B3B457FC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CFE39BECF31B019C30585D91 /* Build configuration list for PBXProject "Senada" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				262DEF6738A3C80991412F2D /* Debug */,
+				EDB975B40E434DBDEC12BA05 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E21975B899DBAC5A51F2200E /* Project object */;
+}
