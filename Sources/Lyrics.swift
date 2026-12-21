@@ -95,7 +95,7 @@ actor Library {
         url.queryItems = fields
         url.percentEncodedQuery = url.percentEncodedQuery?.replacing("+", with: "%2B")
         var request = URLRequest(url: url.url!, timeoutInterval: 12)
-        request.setValue("Senada/1.1 (macOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Senada/1.1 (https://github.com/algavania/senada)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return data

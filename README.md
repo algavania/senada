@@ -2,7 +2,15 @@
 
 A native macOS menu bar app for displaying synced Spotify Desktop lyrics while you work in other apps.
 
-<!-- Add screenshots here once captured, e.g. docs/popover.png, docs/widget.png, docs/subtitle.png -->
+## Screenshots
+
+| Popover (Light) | Popover (Dark) |
+| :---: | :---: |
+| ![Senada menu bar popover in Light mode](docs/popover-light.png) | ![Senada menu bar popover in Dark mode](docs/popover-dark.png) |
+
+![Senada floating Widget mode](docs/widget.png)
+
+![Senada desktop Subtitle mode](docs/subtitle.png)
 
 ## Features
 
@@ -33,6 +41,14 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
    - Click **Hide lyrics** (`⌃⌥L`) to toggle all lyric displays.
    - Open the gear menu for **Preview lyrics**, **Touch Bar playback buttons**, playback controls, and **Quit Senada** (`⌘Q`).
 4. In **Widget** mode, drag the track title or cover art to reposition the panel.
+
+## Download
+
+Prebuilt Apple Silicon (`arm64`) releases are available on [GitHub Releases](https://github.com/algavania/senada/releases/latest).
+
+1. Download `Senada-1.1.0-arm64.zip` and unzip it.
+2. Move `Senada.app` to `/Applications` or `~/Applications`.
+3. Because release builds are **ad-hoc signed** (`-`), macOS Gatekeeper may block the first launch. Open it via **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Senada.app`).
 
 ## Build from source
 
