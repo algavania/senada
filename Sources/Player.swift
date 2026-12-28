@@ -77,6 +77,129 @@ enum LyricAlignment: String, Codable, CaseIterable {
     }
 }
 
+enum SubtitlePreset: String, CaseIterable {
+    case classic = "Default"
+    case outlined = "Outlined"
+    case cinema = "Cinema"
+    case pill = "Pill"
+    case lembayung = "Lembayung"
+
+    func apply(to prefs: inout Preferences) {
+        switch self {
+        case .classic:
+            prefs.subtitleFont = ""
+            prefs.subtitleWeight = .semibold
+            prefs.subtitleItalic = false
+            prefs.subtitleUppercase = false
+            prefs.subtitleTracking = -0.4
+            prefs.subtitleColor = .white
+            prefs.subtitleBackground = 0.0
+            prefs.subtitleBackgroundColor = .black
+            prefs.subtitleStroke = false
+            prefs.subtitleStrokeColor = .black
+            prefs.subtitleStrokeWidth = 2.5
+            prefs.subtitleStrokeOpacity = 0.95
+            prefs.subtitleShadow = true
+            prefs.subtitleShadowColor = .black
+            prefs.subtitleShadowOpacity = 0.85
+            prefs.subtitleShadowRadius = 6.0
+        case .outlined:
+            prefs.subtitleFont = ""
+            prefs.subtitleWeight = .bold
+            prefs.subtitleItalic = false
+            prefs.subtitleUppercase = false
+            prefs.subtitleTracking = 0.0
+            prefs.subtitleColor = .white
+            prefs.subtitleBackground = 0.0
+            prefs.subtitleBackgroundColor = .black
+            prefs.subtitleStroke = true
+            prefs.subtitleStrokeColor = .black
+            prefs.subtitleStrokeWidth = 2.5
+            prefs.subtitleStrokeOpacity = 1.0
+            prefs.subtitleShadow = false
+            prefs.subtitleShadowColor = .black
+            prefs.subtitleShadowOpacity = 0.0
+            prefs.subtitleShadowRadius = 0.0
+        case .cinema:
+            prefs.subtitleFont = "Georgia"
+            prefs.subtitleWeight = .bold
+            prefs.subtitleItalic = true
+            prefs.subtitleUppercase = false
+            prefs.subtitleTracking = 0.0
+            prefs.subtitleColor = RGBColor(red: 1.0, green: 0.91, blue: 0.52)
+            prefs.subtitleBackground = 0.0
+            prefs.subtitleBackgroundColor = .black
+            prefs.subtitleStroke = true
+            prefs.subtitleStrokeColor = RGBColor(red: 0.10, green: 0.08, blue: 0.12)
+            prefs.subtitleStrokeWidth = 1.5
+            prefs.subtitleStrokeOpacity = 0.9
+            prefs.subtitleShadow = true
+            prefs.subtitleShadowColor = .black
+            prefs.subtitleShadowOpacity = 0.75
+            prefs.subtitleShadowRadius = 6.0
+        case .pill:
+            prefs.subtitleFont = ""
+            prefs.subtitleWeight = .medium
+            prefs.subtitleItalic = false
+            prefs.subtitleUppercase = false
+            prefs.subtitleTracking = -0.2
+            prefs.subtitleColor = .white
+            prefs.subtitleBackground = 0.65
+            prefs.subtitleBackgroundColor = RGBColor(red: 0.09, green: 0.08, blue: 0.13)
+            prefs.subtitleStroke = false
+            prefs.subtitleStrokeColor = .black
+            prefs.subtitleStrokeWidth = 2.0
+            prefs.subtitleStrokeOpacity = 0.95
+            prefs.subtitleShadow = false
+            prefs.subtitleShadowColor = .black
+            prefs.subtitleShadowOpacity = 0.0
+            prefs.subtitleShadowRadius = 0.0
+        case .lembayung:
+            prefs.subtitleFont = ""
+            prefs.subtitleWeight = .bold
+            prefs.subtitleItalic = false
+            prefs.subtitleUppercase = true
+            prefs.subtitleTracking = 1.2
+            prefs.subtitleColor = .lavender
+            prefs.subtitleBackground = 0.0
+            prefs.subtitleBackgroundColor = .black
+            prefs.subtitleStroke = true
+            prefs.subtitleStrokeColor = RGBColor(red: 0.09, green: 0.08, blue: 0.13)
+            prefs.subtitleStrokeWidth = 1.5
+            prefs.subtitleStrokeOpacity = 0.95
+            prefs.subtitleShadow = true
+            prefs.subtitleShadowColor = .lavender
+            prefs.subtitleShadowOpacity = 0.7
+            prefs.subtitleShadowRadius = 10.0
+        }
+    }
+
+    func matches(_ prefs: Preferences) -> Bool {
+        var expected = prefs
+        apply(to: &expected)
+        return prefs.subtitleFont == expected.subtitleFont &&
+            prefs.subtitleWeight == expected.subtitleWeight &&
+            prefs.subtitleItalic == expected.subtitleItalic &&
+            prefs.subtitleUppercase == expected.subtitleUppercase &&
+            abs(prefs.subtitleTracking - expected.subtitleTracking) < 0.05 &&
+            prefs.subtitleColor.roughlyEquals(expected.subtitleColor) &&
+            abs(prefs.subtitleBackground - expected.subtitleBackground) < 0.01 &&
+            (prefs.subtitleBackground == 0 || prefs.subtitleBackgroundColor.roughlyEquals(expected.subtitleBackgroundColor)) &&
+            prefs.subtitleStroke == expected.subtitleStroke &&
+            (!prefs.subtitleStroke || (
+                prefs.subtitleStrokeColor.roughlyEquals(expected.subtitleStrokeColor) &&
+                abs(prefs.subtitleStrokeWidth - expected.subtitleStrokeWidth) < 0.05 &&
+                abs(prefs.subtitleStrokeOpacity - expected.subtitleStrokeOpacity) < 0.01
+            )) &&
+            prefs.subtitleShadow == expected.subtitleShadow &&
+            (!prefs.subtitleShadow || (
+                prefs.subtitleShadowColor.roughlyEquals(expected.subtitleShadowColor) &&
+                abs(prefs.subtitleShadowOpacity - expected.subtitleShadowOpacity) < 0.01 &&
+                abs(prefs.subtitleShadowRadius - expected.subtitleShadowRadius) < 0.1
+            ))
+    }
+}
+
 struct RGBColor: Codable, Equatable {
     var red: Double
     var green: Double
@@ -85,6 +208,12 @@ struct RGBColor: Codable, Equatable {
     static let white = RGBColor(red: 1, green: 1, blue: 1)
     static let black = RGBColor(red: 0, green: 0, blue: 0)
     static let lavender = RGBColor(red: 197.0 / 255.0, green: 173.0 / 255.0, blue: 1)
+
+    func roughlyEquals(_ other: RGBColor, tolerance: Double = 0.01) -> Bool {
+        abs(red - other.red) < tolerance &&
+            abs(green - other.green) < tolerance &&
+            abs(blue - other.blue) < tolerance
+    }
 
     var color: Color {
         Color(.sRGB, red: red, green: green, blue: blue, opacity: 1)
@@ -175,6 +304,11 @@ struct Preferences: Codable, Equatable {
     var subtitleAlignment: LyricAlignment = .center
     var subtitleUppercase = false
     var subtitleBackground = 0.0
+    var subtitleBackgroundColor: RGBColor = .black
+    var subtitleStroke = false
+    var subtitleStrokeColor: RGBColor = .black
+    var subtitleStrokeWidth = 2.5
+    var subtitleStrokeOpacity = 0.95
 
     // Widget customization
     var widgetFont = ""
@@ -216,6 +350,11 @@ struct Preferences: Codable, Equatable {
         subtitleAlignment = try c.decodeIfPresent(LyricAlignment.self, forKey: .subtitleAlignment) ?? .center
         subtitleUppercase = try c.decodeIfPresent(Bool.self, forKey: .subtitleUppercase) ?? false
         subtitleBackground = try c.decodeIfPresent(Double.self, forKey: .subtitleBackground) ?? 0.0
+        subtitleBackgroundColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleBackgroundColor) ?? .black
+        subtitleStroke = try c.decodeIfPresent(Bool.self, forKey: .subtitleStroke) ?? false
+        subtitleStrokeColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleStrokeColor) ?? .black
+        subtitleStrokeWidth = try c.decodeIfPresent(Double.self, forKey: .subtitleStrokeWidth) ?? 2.5
+        subtitleStrokeOpacity = try c.decodeIfPresent(Double.self, forKey: .subtitleStrokeOpacity) ?? 0.95
 
         widgetFont = try c.decodeIfPresent(String.self, forKey: .widgetFont) ?? ""
         widgetSize = try c.decodeIfPresent(Double.self, forKey: .widgetSize) ?? size
@@ -237,6 +376,10 @@ struct Preferences: Codable, Equatable {
         min(Self.defaultWidgetMaxHeight, max(Self.defaultWidgetMinHeight, widgetHeight ?? Self.defaultWidgetHeight(for: widgetSize)))
     }
 
+    var activeSubtitlePreset: SubtitlePreset? {
+        SubtitlePreset.allCases.first { $0.matches(self) }
+    }
+
     mutating func resetSubtitle() {
         size = 25.0
         opacity = 1.0
@@ -253,6 +396,11 @@ struct Preferences: Codable, Equatable {
         subtitleAlignment = .center
         subtitleUppercase = false
         subtitleBackground = 0.0
+        subtitleBackgroundColor = .black
+        subtitleStroke = false
+        subtitleStrokeColor = .black
+        subtitleStrokeWidth = 2.5
+        subtitleStrokeOpacity = 0.95
     }
 
     mutating func resetWidget() {

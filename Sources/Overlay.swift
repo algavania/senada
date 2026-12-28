@@ -129,6 +129,296 @@ private struct DesktopBlur: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
+private struct SubtitleStyle: Equatable {
+    let text: String
+    let fontFamily: String
+    let fontSize: CGFloat
+    let weight: LyricWeight
+    let italic: Bool
+    let tracking: CGFloat
+    let alignment: LyricAlignment
+    let textColor: RGBColor
+    let strokeEnabled: Bool
+    let strokeColor: RGBColor
+    let strokeWidth: CGFloat
+    let strokeOpacity: Double
+    let shadowEnabled: Bool
+    let shadowColor: RGBColor
+    let shadowOpacity: Double
+    let shadowRadius: CGFloat
+
+    var hasStroke: Bool { strokeEnabled && strokeWidth > 0 && strokeOpacity > 0 }
+    var hasShadow: Bool { shadowEnabled && shadowOpacity > 0 }
+    var strokePad: CGFloat { hasStroke ? ceil(strokeWidth) + 1 : 0 }
+    var shadowPad: CGFloat { hasShadow ? ceil(shadowRadius * 2.2 + 4) : 0 }
+}
+
+private struct SubtitleLayout {
+    struct Line {
+        let ctLine: CTLine
+        let typographicWidth: CGFloat
+        let drawLeftOverhang: CGFloat
+        let drawRightOverhang: CGFloat
+        let ascent: CGFloat
+        let descent: CGFloat
+        let lineHeight: CGFloat
+    }
+
+    let lines: [Line]
+    let tightSize: CGSize
+    let strokePad: CGFloat
+    let shadowPad: CGFloat
+
+    var canvasSize: CGSize {
+        CGSize(
+            width: ceil(tightSize.width + 2 * (strokePad + shadowPad)),
+            height: ceil(tightSize.height + 2 * (strokePad + shadowPad))
+        )
+    }
+
+    static func compute(for style: SubtitleStyle, maxWidth: CGFloat) -> SubtitleLayout {
+        let strokePad = style.strokePad
+        let shadowPad = style.shadowPad
+        let trimmed = style.text
+        guard !trimmed.isEmpty else {
+            return SubtitleLayout(lines: [], tightSize: .zero, strokePad: strokePad, shadowPad: shadowPad)
+        }
+
+        let available = max(40, maxWidth - 2 * strokePad)
+        let minScale: CGFloat = 0.6
+        var chosenLines = buildLines(text: trimmed, style: style, size: style.fontSize, maxWidth: available)
+        if chosenLines.count > 2 {
+            // Find the largest scale factor in [0.6, 1.0] that fits within 2 lines.
+            var found = false
+            var scale: CGFloat = 0.96
+            while scale >= minScale - 0.001 {
+                let candidate = buildLines(text: trimmed, style: style, size: style.fontSize * max(minScale, scale), maxWidth: available)
+                if candidate.count <= 2 {
+                    chosenLines = candidate
+                    found = true
+                    break
+                }
+                scale -= 0.04
+            }
+            if !found {
+                let minSize = style.fontSize * minScale
+                chosenLines = buildLines(text: trimmed, style: style, size: minSize, maxWidth: available, truncateAtLineLimit: 2)
+            }
+        }
+
+        let maxLineWidth = chosenLines.map { $0.typographicWidth + $0.drawLeftOverhang + $0.drawRightOverhang }.max() ?? 0
+        let totalHeight = chosenLines.reduce(CGFloat(0)) { $0 + $1.lineHeight }
+        let strokeGap: CGFloat = style.hasStroke ? style.strokeWidth * 0.6 : 0
+        let lineSpacing: CGFloat = chosenLines.count > 1 ? round(style.fontSize * 0.12 + strokeGap) : 0
+        let tightHeight = totalHeight + lineSpacing * CGFloat(max(0, chosenLines.count - 1))
+        return SubtitleLayout(
+            lines: chosenLines,
+            tightSize: CGSize(width: ceil(maxLineWidth), height: ceil(tightHeight)),
+            strokePad: strokePad,
+            shadowPad: shadowPad
+        )
+    }
+
+    private static func buildLines(
+        text: String,
+        style: SubtitleStyle,
+        size: CGFloat,
+        maxWidth: CGFloat,
+        truncateAtLineLimit limit: Int? = nil
+    ) -> [Line] {
+        let font = FontCatalog.nsFont(family: style.fontFamily, size: size, weight: style.weight, italic: style.italic)
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .kern: style.tracking,
+            NSAttributedString.Key(rawValue: kCTForegroundColorFromContextAttributeName as String): true
+        ]
+        let attrString = NSAttributedString(string: text, attributes: attrs)
+        let typesetter = CTTypesetterCreateWithAttributedString(attrString)
+        let nsText = text as NSString
+        let totalLength = nsText.length
+        var start = 0
+        var result: [Line] = []
+
+        while start < totalLength {
+            if let limit, result.count == limit - 1 {
+                let remaining = CFRange(location: start, length: totalLength - start)
+                let rawLine = CTTypesetterCreateLine(typesetter, remaining)
+                let width = CGFloat(CTLineGetTypographicBounds(rawLine, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(rawLine))
+                let line: CTLine
+                if width > maxWidth {
+                    let token = CTLineCreateWithAttributedString(NSAttributedString(string: "…", attributes: attrs))
+                    line = CTLineCreateTruncatedLine(rawLine, Double(maxWidth), .end, token) ?? rawLine
+                } else {
+                    line = rawLine
+                }
+                result.append(makeLine(line, fallbackFont: font))
+                break
+            }
+
+            let count = CTTypesetterSuggestLineBreak(typesetter, start, Double(maxWidth))
+            let safeCount = max(1, count)
+            let range = CFRange(location: start, length: min(safeCount, totalLength - start))
+            let ctLine = CTTypesetterCreateLine(typesetter, range)
+            result.append(makeLine(ctLine, fallbackFont: font))
+            start += range.length
+            while start < totalLength {
+                let ch = nsText.character(at: start)
+                if ch == 0x20 || ch == 0x0A || ch == 0x0D { start += 1 } else { break }
+            }
+        }
+        return result
+    }
+
+    private static func makeLine(_ ctLine: CTLine, fallbackFont: NSFont) -> Line {
+        var ascent: CGFloat = 0
+        var descent: CGFloat = 0
+        var leading: CGFloat = 0
+        let rawWidth = CGFloat(CTLineGetTypographicBounds(ctLine, &ascent, &descent, &leading))
+        let trailingSpace = CGFloat(CTLineGetTrailingWhitespaceWidth(ctLine))
+        let typographicWidth = max(0, rawWidth - trailingSpace)
+        let imageBounds = CTLineGetImageBounds(ctLine, nil)
+        let leftOverhang = max(0, -imageBounds.minX)
+        let rightOverhang = max(0, imageBounds.maxX - typographicWidth)
+        let finalAscent = max(ascent, abs(fallbackFont.ascender))
+        let finalDescent = max(descent, abs(fallbackFont.descender))
+        let lineHeight = ceil(finalAscent + finalDescent + max(0, leading))
+        return Line(
+            ctLine: ctLine,
+            typographicWidth: typographicWidth,
+            drawLeftOverhang: leftOverhang,
+            drawRightOverhang: rightOverhang,
+            ascent: finalAscent,
+            descent: finalDescent,
+            lineHeight: lineHeight
+        )
+    }
+}
+
+private enum SubtitlePainter {
+    static func draw(style: SubtitleStyle, in context: CGContext, bounds: CGRect) {
+        context.setAllowsAntialiasing(true)
+        context.setShouldAntialias(true)
+        context.setAllowsFontSmoothing(true)
+        context.setShouldSmoothFonts(true)
+
+        let layout = SubtitleLayout.compute(
+            for: style,
+            maxWidth: max(40, bounds.width - 2 * style.shadowPad)
+        )
+        guard !layout.lines.isEmpty else { return }
+
+        let drawContent = {
+            let inset = layout.strokePad + layout.shadowPad
+            let contentWidth = max(0, bounds.width - 2 * inset)
+            let strokeGap: CGFloat = style.hasStroke ? style.strokeWidth * 0.6 : 0
+            let lineSpacing: CGFloat = layout.lines.count > 1 ? round(style.fontSize * 0.12 + strokeGap) : 0
+            let totalTextHeight = layout.tightSize.height
+            var baselineY = bounds.height - inset - max(0, (bounds.height - 2 * inset - totalTextHeight) / 2)
+
+            let fillColor = style.textColor.nsColor.cgColor
+            let strokeColor = style.strokeColor.nsColor.withAlphaComponent(style.strokeOpacity).cgColor
+
+            for (index, line) in layout.lines.enumerated() {
+                baselineY -= line.ascent
+                let visualWidth = line.typographicWidth + line.drawLeftOverhang + line.drawRightOverhang
+                let startX: CGFloat
+                switch style.alignment {
+                case .leading:
+                    startX = inset + line.drawLeftOverhang
+                case .center:
+                    startX = inset + (contentWidth - visualWidth) / 2 + line.drawLeftOverhang
+                case .trailing:
+                    startX = inset + contentWidth - visualWidth + line.drawLeftOverhang
+                }
+                let origin = CGPoint(x: startX, y: baselineY)
+
+                context.textMatrix = .identity
+                if style.hasStroke {
+                    context.saveGState()
+                    context.setTextDrawingMode(.stroke)
+                    context.setLineWidth(style.strokeWidth * 2)
+                    context.setLineJoin(.round)
+                    context.setLineCap(.round)
+                    context.setStrokeColor(strokeColor)
+                    context.textPosition = origin
+                    CTLineDraw(line.ctLine, context)
+                    context.restoreGState()
+                }
+
+                context.saveGState()
+                context.setTextDrawingMode(.fill)
+                context.setFillColor(fillColor)
+                context.textPosition = origin
+                CTLineDraw(line.ctLine, context)
+                context.restoreGState()
+
+                baselineY -= line.descent
+                if index < layout.lines.count - 1 {
+                    baselineY -= (line.lineHeight - line.ascent - line.descent) + lineSpacing
+                }
+            }
+        }
+
+        if style.hasShadow {
+            let primaryAlpha = min(1, style.shadowOpacity * 1.15)
+            let secondaryColor = style.shadowColor.nsColor.withAlphaComponent(style.shadowOpacity).cgColor
+            let primaryColor = style.shadowColor.nsColor.withAlphaComponent(primaryAlpha).cgColor
+
+            context.saveGState()
+            context.setShadow(offset: CGSize(width: 0, height: -2), blur: style.shadowRadius, color: secondaryColor)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            drawContent()
+            context.endTransparencyLayer()
+            context.restoreGState()
+
+            if style.shadowRadius > 0 {
+                context.saveGState()
+                context.setShadow(offset: CGSize(width: 0, height: -1), blur: max(0, style.shadowRadius * 0.35), color: primaryColor)
+                context.beginTransparencyLayer(auxiliaryInfo: nil)
+                drawContent()
+                context.endTransparencyLayer()
+                context.restoreGState()
+            }
+        } else {
+            drawContent()
+        }
+    }
+}
+
+private struct SubtitleCanvasLayout: Layout {
+    let style: SubtitleStyle
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let proposedWidth = proposal.width ?? 1100
+        let maxTextWidth = max(40, proposedWidth - 2 * style.shadowPad)
+        return SubtitleLayout.compute(for: style, maxWidth: maxTextWidth).canvasSize
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
+private struct SubtitleTextView: View {
+    let style: SubtitleStyle
+
+    var body: some View {
+        SubtitleCanvasLayout(style: style) {
+            Canvas(opaque: false, colorMode: .nonLinear, rendersAsynchronously: false) { context, size in
+                context.withCGContext { cg in
+                    cg.saveGState()
+                    cg.translateBy(x: 0, y: size.height)
+                    cg.scaleBy(x: 1, y: -1)
+                    SubtitlePainter.draw(style: style, in: cg, bounds: CGRect(origin: .zero, size: size))
+                    cg.restoreGState()
+                }
+            }
+        }
+    }
+}
+
 struct Overlay: View {
     @ObservedObject var player: Player
     var onResizeStart: (() -> Void)? = nil
@@ -156,30 +446,33 @@ struct Overlay: View {
     private var subtitleView: some View {
         let raw = player.subtitle
         let text = prefs.subtitleUppercase ? raw.uppercased() : raw
-        let font = FontCatalog.swiftUIFont(
-            family: prefs.subtitleFont,
-            size: prefs.size,
+        let style = SubtitleStyle(
+            text: text,
+            fontFamily: prefs.subtitleFont,
+            fontSize: prefs.size,
             weight: prefs.subtitleWeight,
-            italic: prefs.subtitleItalic
+            italic: prefs.subtitleItalic,
+            tracking: prefs.subtitleTracking,
+            alignment: prefs.subtitleAlignment,
+            textColor: prefs.subtitleColor,
+            strokeEnabled: prefs.subtitleStroke,
+            strokeColor: prefs.subtitleStrokeColor,
+            strokeWidth: prefs.subtitleStrokeWidth,
+            strokeOpacity: prefs.subtitleStrokeOpacity,
+            shadowEnabled: prefs.subtitleShadow,
+            shadowColor: prefs.subtitleShadowColor,
+            shadowOpacity: prefs.subtitleShadowOpacity,
+            shadowRadius: prefs.subtitleShadowRadius
         )
-        let shadowAlpha = prefs.subtitleShadow ? prefs.subtitleShadowOpacity : 0
-        let shadowColor = prefs.subtitleShadowColor.color.opacity(shadowAlpha)
-        let radius = prefs.subtitleShadow ? prefs.subtitleShadowRadius : 0
-        return Text(text)
-            .font(font)
-            .tracking(prefs.subtitleTracking)
-            .multilineTextAlignment(prefs.subtitleAlignment.swiftUI)
-            .lineLimit(2)
-            .minimumScaleFactor(0.6)
-            .foregroundStyle(prefs.subtitleColor.color)
-            .shadow(color: shadowColor.opacity(min(1, shadowAlpha * 1.15)), radius: max(0, radius * 0.35), y: 1)
-            .shadow(color: shadowColor, radius: radius, y: 2)
+        let shadowPad = style.shadowPad
+        return SubtitleTextView(style: style)
+            .padding(-shadowPad)
             .padding(.horizontal, prefs.subtitleBackground > 0 ? 18 : 12)
             .padding(.vertical, prefs.subtitleBackground > 0 ? 8 : 12)
             .background {
                 if prefs.subtitleBackground > 0 {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.black.opacity(prefs.subtitleBackground))
+                        .fill(prefs.subtitleBackgroundColor.color.opacity(prefs.subtitleBackground))
                 }
             }
             .frame(maxWidth: .infinity, alignment: prefs.subtitleAlignment.frame)
@@ -373,7 +666,10 @@ struct Overlay: View {
             previous?.widgetHeight != p.widgetHeight ||
             previous?.elevation != p.elevation ||
             previous?.origin != p.origin ||
+            previous?.subtitleShadow != p.subtitleShadow ||
             previous?.subtitleShadowRadius != p.subtitleShadowRadius ||
+            previous?.subtitleStroke != p.subtitleStroke ||
+            previous?.subtitleStrokeWidth != p.subtitleStrokeWidth ||
             previous?.subtitleBackground != p.subtitleBackground {
             reposition()
         }
@@ -410,9 +706,10 @@ struct Overlay: View {
             origin.y = max(area.minY, min(area.maxY - size.height, origin.y))
             frame = NSRect(origin: origin, size: size)
         } else {
-            let extraShadow = max(0.0, p.subtitleShadowRadius * 2.0)
-            let extraPill = p.subtitleBackground > 0 ? 12.0 : 0.0
-            let height: CGFloat = CGFloat(p.size * 3.0 + 22.0 + extraShadow + extraPill)
+            let extraShadow = p.subtitleShadow ? max(0.0, p.subtitleShadowRadius * 2.2 + 4.0) : 0.0
+            let extraStroke = p.subtitleStroke ? max(0.0, p.subtitleStrokeWidth * 2.0 + 4.0) : 0.0
+            let extraPill = p.subtitleBackground > 0 ? 16.0 : 0.0
+            let height: CGFloat = CGFloat(p.size * 3.0 + 24.0 + extraShadow + extraStroke + extraPill)
             let width = min(1160.0, area.width * 0.9)
             frame = NSRect(x: area.midX - width / 2.0, y: area.minY + (area.height - height) * CGFloat(p.elevation),
                            width: width, height: height)

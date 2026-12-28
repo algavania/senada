@@ -43,6 +43,15 @@ import AppKit
         check(legacy.size == 32 && legacy.widgetSize == 32, "Legacy size migrated to subtitle and widget")
         check(legacy.width == 420 && legacy.widgetHeight == nil, "Legacy width preserved and height auto")
         check(legacy.subtitleColor == .white && legacy.subtitleShadow && legacy.touchColor == .lavender, "New fields use defaults")
+        check(!legacy.subtitleStroke && legacy.subtitleStrokeColor == .black && legacy.subtitleStrokeWidth == 2.5 && legacy.subtitleStrokeOpacity == 0.95 && legacy.subtitleBackgroundColor == .black, "Border & backdrop color fields default safely")
+        var presetCheck = Preferences()
+        for preset in SubtitlePreset.allCases {
+            preset.apply(to: &presetCheck)
+            check(preset.matches(presetCheck) && presetCheck.activeSubtitlePreset == preset, "Preset \(preset.rawValue) applies and matches")
+        }
+        presetCheck.subtitleStrokeWidth = 4.0
+        presetCheck.subtitleStroke = true
+        check(presetCheck.activeSubtitlePreset == nil, "Modified preset becomes Custom")
         let roundTrip = try! JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(legacy))
         check(roundTrip == legacy, "Preferences JSON round-trip")
         if CommandLine.arguments.contains("--render") {
@@ -54,29 +63,70 @@ import AppKit
             snapshot(.appearance, "appearance-touch", styleTab: .touch)
             snapshot(.timing, "timing")
 
-            // Custom subtitle render
+            // Outlined & Pill popover states
             player.prefs.mode = .subtitle
-            player.prefs.subtitleFont = "Georgia"
-            player.prefs.subtitleWeight = .bold
-            player.prefs.subtitleItalic = true
-            player.prefs.subtitleColor = RGBColor(red: 1, green: 0.92, blue: 0.55)
-            player.prefs.subtitleShadow = true
-            player.prefs.subtitleShadowColor = RGBColor(red: 0.15, green: 0.05, blue: 0.25)
-            player.prefs.subtitleShadowOpacity = 0.9
-            player.prefs.subtitleShadowRadius = 8
-            player.prefs.subtitleBackground = 0.45
-            player.prefs.subtitleAlignment = .center
-            player.prefs.size = 34
-            do {
-                let view = NSHostingView(rootView: Overlay(player: player))
-                let size = NSSize(width: 900, height: 160)
+            SubtitlePreset.outlined.apply(to: &player.prefs)
+            snapshot(.appearance, "appearance-subtitle-border", styleTab: .subtitle)
+            SubtitlePreset.pill.apply(to: &player.prefs)
+            snapshot(.appearance, "appearance-subtitle-backdrop", styleTab: .subtitle)
+
+            func renderSubtitle(_ name: String, width: CGFloat = 900, height: CGFloat = 180, background: Color = .white) {
+                let view = NSHostingView(rootView: Overlay(player: player).background(background))
+                let size = NSSize(width: width, height: height)
                 let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
                                     backing: .buffered, defer: false)
                 panel.contentView = view
                 panel.setContentSize(size)
                 wait(0.15)
-                save(view, "preview-subtitle-custom")
+                save(view, name)
             }
+
+            // Subtitle preset renders
+            player.prefs.size = 34
+            SubtitlePreset.classic.apply(to: &player.prefs)
+            renderSubtitle("preview-subtitle-default", background: Color(white: 0.25))
+
+            SubtitlePreset.outlined.apply(to: &player.prefs)
+            renderSubtitle("preview-subtitle-outlined", background: Color(white: 0.96))
+
+            SubtitlePreset.cinema.apply(to: &player.prefs)
+            renderSubtitle("preview-subtitle-cinema", background: Color(white: 0.2))
+
+            SubtitlePreset.lembayung.apply(to: &player.prefs)
+            renderSubtitle("preview-subtitle-lembayung", background: Color(red: 0.14, green: 0.12, blue: 0.20))
+
+            SubtitlePreset.pill.apply(to: &player.prefs)
+            player.prefs.subtitleBackgroundColor = RGBColor(red: 0.18, green: 0.13, blue: 0.28)
+            renderSubtitle("preview-subtitle-pill", background: Color(white: 0.92))
+
+            // Thick border test without shadow on bright background
+            SubtitlePreset.outlined.apply(to: &player.prefs)
+            player.prefs.size = 38
+            player.prefs.subtitleStrokeWidth = 5.0
+            player.prefs.subtitleStrokeColor = RGBColor(red: 0.12, green: 0.08, blue: 0.22)
+            renderSubtitle("preview-subtitle-thick-border", background: .white)
+
+            // Custom subtitle render (border + shadow + backdrop)
+            player.prefs.mode = .subtitle
+            player.prefs.subtitleFont = "Georgia"
+            player.prefs.subtitleWeight = .bold
+            player.prefs.subtitleItalic = true
+            player.prefs.subtitleUppercase = false
+            player.prefs.subtitleTracking = -0.4
+            player.prefs.subtitleColor = RGBColor(red: 1, green: 0.92, blue: 0.55)
+            player.prefs.subtitleStroke = true
+            player.prefs.subtitleStrokeColor = .black
+            player.prefs.subtitleStrokeWidth = 1.5
+            player.prefs.subtitleStrokeOpacity = 0.9
+            player.prefs.subtitleShadow = true
+            player.prefs.subtitleShadowColor = RGBColor(red: 0.15, green: 0.05, blue: 0.25)
+            player.prefs.subtitleShadowOpacity = 0.9
+            player.prefs.subtitleShadowRadius = 8
+            player.prefs.subtitleBackground = 0.45
+            player.prefs.subtitleBackgroundColor = .black
+            player.prefs.subtitleAlignment = .center
+            player.prefs.size = 34
+            renderSubtitle("preview-subtitle-custom", height: 160, background: .white)
 
             // Custom resized widget renders
             player.prefs.resetSubtitle()

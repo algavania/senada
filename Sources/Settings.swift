@@ -244,7 +244,25 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var subtitleControls: some View {
+        let presetBinding = Binding<SubtitlePreset?>(
+            get: { player.prefs.activeSubtitlePreset },
+            set: { preset in
+                guard let preset else { return }
+                var next = player.prefs
+                preset.apply(to: &next)
+                player.prefs = next
+            }
+        )
+
         sectionLabel("Font")
+        HStack(spacing: 8) {
+            Text("Preset")
+                .font(.system(size: 12))
+                .frame(width: 72, alignment: .leading)
+            PresetPopUpButton(selection: presetBinding)
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+        }
         fontPicker($player.prefs.subtitleFont)
         weightPicker($player.prefs.subtitleWeight)
         HStack(spacing: 12) {
@@ -280,6 +298,25 @@ struct SettingsView: View {
         colorRow("Text color", colorBinding($player.prefs.subtitleColor))
         slider("Opacity", $player.prefs.opacity, 0.15...1, 0.05, percent(player.prefs.opacity))
         slider("Backdrop", $player.prefs.subtitleBackground, 0...1, 0.05, percent(player.prefs.subtitleBackground))
+        if player.prefs.subtitleBackground > 0 {
+            colorRow("Bg color", colorBinding($player.prefs.subtitleBackgroundColor))
+        }
+
+        Divider()
+        HStack {
+            sectionLabel("Border")
+            Spacer()
+            Toggle("", isOn: $player.prefs.subtitleStroke)
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .accessibilityLabel("Enable subtitle border")
+        }
+        if player.prefs.subtitleStroke {
+            colorRow("Color", colorBinding($player.prefs.subtitleStrokeColor))
+            slider("Width", $player.prefs.subtitleStrokeWidth, 0.5...8, 0.5, String(format: "%.1f pt", player.prefs.subtitleStrokeWidth))
+            slider("Opacity", $player.prefs.subtitleStrokeOpacity, 0...1, 0.05, percent(player.prefs.subtitleStrokeOpacity))
+        }
 
         Divider()
         HStack {
@@ -549,6 +586,63 @@ private struct NativeSegmentedControl: NSViewRepresentable {
         @objc func changed(_ sender: NSSegmentedControl) {
             guard Mode.allCases.indices.contains(sender.selectedSegment) else { return }
             selection.wrappedValue = Mode.allCases[sender.selectedSegment]
+        }
+    }
+}
+
+private struct PresetPopUpButton: NSViewRepresentable {
+    @Binding var selection: SubtitlePreset?
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.controlSize = .small
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        button.cell?.lineBreakMode = .byTruncatingTail
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setAccessibilityLabel("Subtitle preset")
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        for preset in SubtitlePreset.allCases {
+            let item = NSMenuItem(title: preset.rawValue, action: nil, keyEquivalent: "")
+            item.representedObject = preset
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let custom = NSMenuItem(title: "Custom", action: nil, keyEquivalent: "")
+        custom.isEnabled = false
+        menu.addItem(custom)
+        button.menu = menu
+        select(button, value: selection)
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.selection = $selection
+        select(button, value: selection)
+    }
+
+    private func select(_ button: NSPopUpButton, value: SubtitlePreset?) {
+        let target: NSMenuItem?
+        if let value {
+            target = button.itemArray.first { ($0.representedObject as? SubtitlePreset) == value }
+        } else {
+            target = button.itemArray.first { $0.title == "Custom" }
+        }
+        if let target, button.selectedItem !== target {
+            button.select(target)
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var selection: Binding<SubtitlePreset?>
+        init(selection: Binding<SubtitlePreset?>) { self.selection = selection }
+        @objc func changed(_ sender: NSPopUpButton) {
+            guard let preset = sender.selectedItem?.representedObject as? SubtitlePreset else { return }
+            selection.wrappedValue = preset
         }
     }
 }
