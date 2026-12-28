@@ -289,15 +289,15 @@ struct SettingsView: View {
             .controlSize(.small)
         }
 
-        slider("Size", $player.prefs.size, 14...72, 1, "\(Int(player.prefs.size)) pt")
-        slider("Spacing", $player.prefs.subtitleTracking, -2...8, 0.2, String(format: "%+.1f pt", player.prefs.subtitleTracking))
-        slider("Height", $player.prefs.elevation, 0...1, 0.01, percent(player.prefs.elevation))
+        slider("Size", $player.prefs.size, 14...72, 1, unit: "pt", decimals: 0)
+        slider("Spacing", $player.prefs.subtitleTracking, -2...8, 0.2, unit: "pt", decimals: 1, signed: true)
+        slider("Height", $player.prefs.elevation, 0...1, 0.01, unit: "%", scale: 100, decimals: 0)
 
         Divider()
         sectionLabel("Color & Backdrop")
         colorRow("Text color", colorBinding($player.prefs.subtitleColor))
-        slider("Opacity", $player.prefs.opacity, 0.15...1, 0.05, percent(player.prefs.opacity))
-        slider("Backdrop", $player.prefs.subtitleBackground, 0...1, 0.05, percent(player.prefs.subtitleBackground))
+        slider("Opacity", $player.prefs.opacity, 0.15...1, 0.05, unit: "%", scale: 100, decimals: 0)
+        slider("Backdrop", $player.prefs.subtitleBackground, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
         if player.prefs.subtitleBackground > 0 {
             colorRow("Bg color", colorBinding($player.prefs.subtitleBackgroundColor))
         }
@@ -314,8 +314,8 @@ struct SettingsView: View {
         }
         if player.prefs.subtitleStroke {
             colorRow("Color", colorBinding($player.prefs.subtitleStrokeColor))
-            slider("Width", $player.prefs.subtitleStrokeWidth, 0.5...8, 0.5, String(format: "%.1f pt", player.prefs.subtitleStrokeWidth))
-            slider("Opacity", $player.prefs.subtitleStrokeOpacity, 0...1, 0.05, percent(player.prefs.subtitleStrokeOpacity))
+            slider("Width", $player.prefs.subtitleStrokeWidth, 0.5...8, 0.5, unit: "pt", decimals: 1)
+            slider("Opacity", $player.prefs.subtitleStrokeOpacity, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
         }
 
         Divider()
@@ -330,8 +330,8 @@ struct SettingsView: View {
         }
         if player.prefs.subtitleShadow {
             colorRow("Color", colorBinding($player.prefs.subtitleShadowColor))
-            slider("Opacity", $player.prefs.subtitleShadowOpacity, 0...1, 0.05, percent(player.prefs.subtitleShadowOpacity))
-            slider("Blur", $player.prefs.subtitleShadowRadius, 0...20, 1, "\(Int(player.prefs.subtitleShadowRadius)) pt")
+            slider("Opacity", $player.prefs.subtitleShadowOpacity, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
+            slider("Blur", $player.prefs.subtitleShadowRadius, 0...20, 1, unit: "pt", decimals: 0)
         }
     }
 
@@ -357,7 +357,7 @@ struct SettingsView: View {
                 .controlSize(.small)
             Spacer()
         }
-        slider("Text size", $player.prefs.widgetSize, 14...48, 1, "\(Int(player.prefs.widgetSize)) pt")
+        slider("Text size", $player.prefs.widgetSize, 14...48, 1, unit: "pt", decimals: 0)
         HStack(spacing: 8) {
             Text("Text color")
                 .font(.system(size: 12))
@@ -379,10 +379,10 @@ struct SettingsView: View {
 
         Divider()
         sectionLabel("Card")
-        slider("Opacity", $player.prefs.opacity, 0.2...1, 0.05, percent(player.prefs.opacity))
-        slider("Background", $player.prefs.background, 0...1, 0.01, percent(player.prefs.background))
-        slider("Width", $player.prefs.width, Preferences.defaultWidgetMinWidth...Preferences.defaultWidgetMaxWidth, 2, "\(Int(player.prefs.width)) pt")
-        slider("Height", heightBinding, Preferences.defaultWidgetMinHeight...Preferences.defaultWidgetMaxHeight, 2, "\(Int(heightBinding.wrappedValue)) pt")
+        slider("Opacity", $player.prefs.opacity, 0.2...1, 0.05, unit: "%", scale: 100, decimals: 0)
+        slider("Background", $player.prefs.background, 0...1, 0.01, unit: "%", scale: 100, decimals: 0)
+        slider("Width", $player.prefs.width, Preferences.defaultWidgetMinWidth...Preferences.defaultWidgetMaxWidth, 2, unit: "pt", decimals: 0)
+        slider("Height", heightBinding, Preferences.defaultWidgetMinHeight...Preferences.defaultWidgetMaxHeight, 2, unit: "pt", decimals: 0)
         HStack(spacing: 8) {
             Text("Drag title to move, corner to resize.")
                 .foregroundStyle(.secondary)
@@ -404,7 +404,7 @@ struct SettingsView: View {
     @ViewBuilder private var touchControls: some View {
         sectionLabel("Font")
         fontPicker($player.prefs.touchFont)
-        slider("Text size", $player.prefs.touchSize, 11...22, 1, "\(Int(player.prefs.touchSize)) pt")
+        slider("Text size", $player.prefs.touchSize, 11...22, 1, unit: "pt", decimals: 0)
         colorRow("Text color", colorBinding($player.prefs.touchColor))
 
         Divider()
@@ -468,7 +468,7 @@ struct SettingsView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            slider("Offset", $player.prefs.offset, -4...4, 0.1, timingLabel)
+            slider("Offset", $player.prefs.offset, -4...4, 0.1, unit: "s", decimals: 1, signed: true)
                 .padding(.vertical, 2)
             HStack {
                 Button("Reset timing") { player.prefs.offset = 0 }
@@ -527,16 +527,29 @@ struct SettingsView: View {
         .font(.system(size: 11.5))
     }
 
-    private func percent(_ value: Double) -> String { "\(Int((value * 100).rounded()))%" }
-
-    private func slider(_ name: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
-                        _ step: Double, _ label: String) -> some View {
+    private func slider(
+        _ name: String,
+        _ value: Binding<Double>,
+        _ range: ClosedRange<Double>,
+        _ step: Double,
+        unit: String,
+        scale: Double = 1,
+        decimals: Int = 0,
+        signed: Bool = false
+    ) -> some View {
         let stepped = Binding<Double>(
             get: { value.wrappedValue },
             set: { value.wrappedValue = min(range.upperBound, max(range.lowerBound, ($0 / step).rounded() * step)) }
         )
+        let displayValue = value.wrappedValue * scale
+        let cleaned = abs(displayValue) < pow(10.0, -Double(decimals + 1)) ? 0 : displayValue
+        let format = signed ? "%+.\(decimals)f" : "%.\(decimals)f"
+        let numberText = String(format: format, cleaned)
+        let label = unit == "%" ? "\(numberText)%" : "\(numberText) \(unit)"
+
         return HStack(spacing: 8) {
             Text(name)
+                .lineLimit(1)
                 .frame(width: 72, alignment: .leading)
             Slider(value: stepped, in: range)
                 .controlSize(.small)
@@ -545,14 +558,134 @@ struct SettingsView: View {
                 .accessibilityAdjustableAction { direction in
                     stepped.wrappedValue += direction == .increment ? step : -step
                 }
-            Text(label)
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 42, alignment: .trailing)
-                .onTapGesture(count: 2) { if range.lowerBound < 0 { value.wrappedValue = 0 } }
+            NumericValueField(
+                name: name,
+                value: value,
+                range: range,
+                step: step,
+                unit: unit,
+                scale: scale,
+                decimals: decimals,
+                signed: signed
+            )
+            .frame(width: 58)
         }
         .font(.system(size: 12))
+    }
+}
+
+struct NumericValueField: View {
+    let name: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let unit: String
+    let scale: Double
+    let decimals: Int
+    let signed: Bool
+
+    @State private var draft = ""
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    private var displayNumber: String {
+        let scaled = value * scale
+        let cleaned = abs(scaled) < pow(10.0, -Double(decimals + 1)) ? 0 : scaled
+        let format = (signed && !focused) ? "%+.\(decimals)f" : "%.\(decimals)f"
+        return String(format: format, cleaned)
+    }
+
+    var body: some View {
+        HStack(spacing: unit == "%" ? 1 : 2) {
+            TextField("", text: $draft)
+                .textFieldStyle(.plain)
+                .font(.system(size: 11))
+                .monospacedDigit()
+                .multilineTextAlignment(.trailing)
+                .focused($focused)
+                .accessibilityLabel("\(name) value")
+                .onSubmit { commit() }
+                .onKeyPress(.upArrow) {
+                    nudge(by: step)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    nudge(by: -step)
+                    return .handled
+                }
+            Text(unit)
+                .font(.system(size: 10))
+                .foregroundStyle(.tertiary)
+                .fixedSize()
+                .onTapGesture { focused = true }
+        }
+        .padding(.horizontal, 5)
+        .frame(height: 20)
+        .background {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(focused ? Color(nsColor: .textBackgroundColor) : Color.primary.opacity(hovering ? 0.08 : 0.05))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(
+                            focused ? Color.accentColor : Color.primary.opacity(hovering ? 0.22 : 0.14),
+                            lineWidth: focused ? 1.2 : 0.8
+                        )
+                )
+        }
+        .help(Self.helpText(range: range, scale: scale, decimals: decimals, unit: unit))
+        .onHover { hovering = $0 }
+        .onAppear { syncDraft() }
+        .onChange(of: value) { _, _ in
+            if !focused { syncDraft() }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if isFocused {
+                syncDraft()
+            } else {
+                commit()
+            }
+        }
+    }
+
+    private func syncDraft() {
+        draft = displayNumber
+    }
+
+    private func nudge(by delta: Double) {
+        let next = min(range.upperBound, max(range.lowerBound, value + delta))
+        let precision = pow(10.0, Double(decimals + (scale >= 100 ? 2 : 0)))
+        value = (next * precision).rounded() / precision
+        syncDraft()
+    }
+
+    private func commit() {
+        if let parsed = Self.parse(draft, range: range, scale: scale, decimals: decimals) {
+            value = parsed
+        }
+        syncDraft()
+    }
+
+    static func parse(_ raw: String, range: ClosedRange<Double>, scale: Double, decimals: Int) -> Double? {
+        var cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return nil }
+        cleaned = cleaned
+            .replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: "pt", with: "", options: .caseInsensitive)
+            .replacingOccurrences(of: "s", with: "", options: .caseInsensitive)
+            .replacingOccurrences(of: ",", with: ".")
+            .replacingOccurrences(of: " ", with: "")
+        guard let number = Double(cleaned), number.isFinite else { return nil }
+        let unscaled = number / scale
+        let clamped = min(range.upperBound, max(range.lowerBound, unscaled))
+        let factor = pow(10.0, Double(decimals)) * scale
+        return (clamped * factor).rounded() / factor
+    }
+
+    private static func helpText(range: ClosedRange<Double>, scale: Double, decimals: Int, unit: String) -> String {
+        let minText = String(format: "%.\(decimals)f", range.lowerBound * scale)
+        let maxText = String(format: "%.\(decimals)f", range.upperBound * scale)
+        let suffix = unit == "%" ? "%" : " \(unit)"
+        return "Type a value (\(minText)–\(maxText)\(suffix))"
     }
 }
 

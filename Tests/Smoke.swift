@@ -52,6 +52,15 @@ import AppKit
         presetCheck.subtitleStrokeWidth = 4.0
         presetCheck.subtitleStroke = true
         check(presetCheck.activeSubtitlePreset == nil, "Modified preset becomes Custom")
+        // Verify direct numeric input parsing & clamping
+        check(NumericValueField.parse("32", range: 14...72, scale: 1, decimals: 0) == 32, "Parse plain integer")
+        check(NumericValueField.parse("32pt", range: 14...72, scale: 1, decimals: 0) == 32, "Parse with pt suffix")
+        check(NumericValueField.parse("85%", range: 0...1, scale: 100, decimals: 0) == 0.85, "Parse percent")
+        check(NumericValueField.parse("-0,5 s", range: -4...4, scale: 1, decimals: 1) == -0.5, "Parse signed comma decimal with unit")
+        check(NumericValueField.parse("999", range: 14...72, scale: 1, decimals: 0) == 72, "Parse clamps upper bound")
+        check(NumericValueField.parse("-10", range: 14...72, scale: 1, decimals: 0) == 14, "Parse clamps lower bound")
+        check(NumericValueField.parse("abc", range: 14...72, scale: 1, decimals: 0) == nil, "Parse rejects non-numeric")
+        check(NumericValueField.parse("  ", range: 14...72, scale: 1, decimals: 0) == nil, "Parse rejects empty")
         let roundTrip = try! JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(legacy))
         check(roundTrip == legacy, "Preferences JSON round-trip")
         if CommandLine.arguments.contains("--render") {
