@@ -48,9 +48,9 @@ The popover automatically follows **macOS System Settings → Appearance** (no m
 
 Prebuilt Apple Silicon (`arm64`) releases are available on [GitHub Releases](https://github.com/algavania/senada/releases/latest).
 
-1. Download `Senada-1.2.0-arm64.zip` and unzip it.
-2. Move `Senada.app` to `/Applications` or `~/Applications`.
-3. Because release builds are **ad-hoc signed** (`-`), macOS Gatekeeper may block the first launch. Open it via **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Senada.app`).
+1. Download `Senada-1.2.0-arm64.dmg` (recommended) and open it, then drag **Senada** into **Applications**.
+   - Alternatively, download `Senada-1.2.0-arm64.zip`, unzip it, and move `Senada.app` to `/Applications` or `~/Applications`.
+2. Because release builds are **ad-hoc signed** (`-`), macOS Gatekeeper may block the first launch. Open it via **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Senada.app`).
 
 ## Build from source
 
