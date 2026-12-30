@@ -3,10 +3,27 @@ import SwiftUI
 struct SettingsView: View {
     enum Page: String { case main = "Senada", appearance = "Appearance", timing = "Lyric timing" }
     enum StyleTab: String, CaseIterable { case subtitle = "Subtitle", widget = "Widget", touch = "Touch Bar" }
+    enum TimingScope: String, CaseIterable { case all = "All songs", track = "This song" }
+    enum PresetChoice: Hashable {
+        case builtin(SubtitlePreset)
+        case custom(UUID)
+    }
+
     @ObservedObject var player: Player
     @State private var page: Page
     @State private var styleTab: StyleTab
     @State private var showPlain = false
+    @State private var previewLight = false
+    @State private var savingPreset = false
+    @State private var presetName = ""
+    @State private var timingScope: TimingScope = .all
+
+    // Collapsible sections in Subtitle tab
+    @State private var showFont = true
+    @State private var showPlacement = true
+    @State private var showColor = true
+    @State private var showBorder = true
+    @State private var showShadow = true
 
     init(player: Player, page: Page = .main, styleTab: StyleTab? = nil) {
         self.player = player
@@ -47,6 +64,36 @@ struct SettingsView: View {
             Menu {
                 Button(player.preview ? "End preview" : "Preview lyrics") { player.togglePreview() }
                 Toggle("Touch Bar playback buttons", isOn: $player.prefs.controls)
+                Button("Cycle desktop mode\t⌃⌥M") { player.cycleMode() }
+                Menu("Hide in apps") {
+                    let running = NSWorkspace.shared.runningApplications
+                        .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil && $0.bundleIdentifier != Bundle.main.bundleIdentifier }
+                        .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+                    let runningIDs = Set(running.compactMap(\.bundleIdentifier))
+                    if running.isEmpty && player.prefs.hiddenApps.isEmpty {
+                        Text("No apps running")
+                    } else {
+                        ForEach(running, id: \.processIdentifier) { app in
+                            if let id = app.bundleIdentifier {
+                                let name = app.localizedName ?? id
+                                Toggle(name, isOn: Binding(
+                                    get: { player.prefs.hiddenApps.contains(id) },
+                                    set: { _ in player.toggleHiddenApp(id) }
+                                ))
+                            }
+                        }
+                        let offline = player.prefs.hiddenApps.filter { !runningIDs.contains($0) }
+                        if !offline.isEmpty {
+                            Divider()
+                            ForEach(offline, id: \.self) { id in
+                                Toggle("\(id) (not running)", isOn: Binding(
+                                    get: { player.prefs.hiddenApps.contains(id) },
+                                    set: { _ in player.toggleHiddenApp(id) }
+                                ))
+                            }
+                        }
+                    }
+                }
                 if player.track != nil {
                     Divider()
                     Button(player.isPlaying ? "Pause" : "Play") { player.control(.toggle) }
@@ -70,9 +117,9 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.top, 2)
-        .padding(.bottom, (player.preview || !player.isPlaying || !player.ready) ? 4 : 10)
+        .padding(.bottom, (player.preview || player.suppressedByApp || !player.isPlaying || !player.ready) ? 4 : 10)
 
-        if player.preview || !player.isPlaying || !player.ready {
+        if player.preview || player.suppressedByApp || !player.isPlaying || !player.ready {
             playbackStatus
                 .padding(.horizontal, 8)
                 .padding(.bottom, 10)
@@ -84,7 +131,25 @@ struct SettingsView: View {
 
         modes
             .padding(.horizontal, 8)
-            .padding(.bottom, 10)
+            .padding(.bottom, player.prefs.mode == .subtitle ? 8 : 10)
+            .help("Cycle mode with Control + Option + M")
+
+        if player.prefs.mode == .subtitle {
+            HStack(spacing: 8) {
+                Text("Preset")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 48, alignment: .leading)
+                PresetPopUpButton(
+                    selection: presetChoiceBinding,
+                    customPresets: player.prefs.customPresets
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+            }
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
+        }
 
         Toggle(isOn: $player.prefs.touch) {
             Text("Touch Bar")
@@ -209,6 +274,32 @@ struct SettingsView: View {
         }
     }
 
+    private var presetChoiceBinding: Binding<PresetChoice?> {
+        Binding(
+            get: {
+                if let builtin = player.prefs.activeSubtitlePreset {
+                    return .builtin(builtin)
+                }
+                if let custom = player.prefs.activeCustomPreset {
+                    return .custom(custom.id)
+                }
+                return nil
+            },
+            set: { choice in
+                guard let choice else { return }
+                var next = player.prefs
+                switch choice {
+                case .builtin(let preset):
+                    preset.apply(to: &next)
+                case .custom(let id):
+                    guard let preset = player.prefs.customPresets.first(where: { $0.id == id }) else { return }
+                    preset.style.apply(to: &next)
+                }
+                player.prefs = next
+            }
+        )
+    }
+
     private var appearance: some View {
         VStack(alignment: .leading, spacing: 10) {
             back
@@ -216,14 +307,26 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 24)
 
-            VStack(alignment: .leading, spacing: 8) {
-                switch styleTab {
-                case .subtitle: subtitleControls
-                case .widget: widgetControls
-                case .touch: touchControls
+            if styleTab == .subtitle {
+                subtitleMiniPreview
+                ScrollView(.vertical, showsIndicators: true) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        subtitleControls
+                    }
+                    .padding(.trailing, 4)
+                    .padding(.vertical, 2)
                 }
+                .frame(height: 390)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    switch styleTab {
+                    case .subtitle: EmptyView()
+                    case .widget: widgetControls
+                    case .touch: touchControls
+                    }
+                }
+                .padding(.vertical, 2)
             }
-            .padding(.vertical, 2)
 
             Divider()
             HStack {
@@ -243,96 +346,284 @@ struct SettingsView: View {
         .padding(.vertical, 2)
     }
 
-    @ViewBuilder private var subtitleControls: some View {
-        let presetBinding = Binding<SubtitlePreset?>(
-            get: { player.prefs.activeSubtitlePreset },
-            set: { preset in
-                guard let preset else { return }
-                var next = player.prefs
-                preset.apply(to: &next)
-                player.prefs = next
-            }
+    private var subtitleMiniPreview: some View {
+        let p = player.prefs
+        let raw = (player.isPlaying || player.preview) ? player.subtitle : "Sample text to check font and border"
+        let text = p.subtitleUppercase ? raw.uppercased() : raw
+        let previewSize = min(22, max(13, p.size * 0.62))
+        let previewStyle = SubtitleStyle(
+            text: text,
+            fontFamily: p.subtitleFont,
+            fontSize: previewSize,
+            weight: p.subtitleWeight,
+            italic: p.subtitleItalic,
+            tracking: p.subtitleTracking * (previewSize / max(1, p.size)),
+            alignment: p.subtitleAlignment,
+            textColor: p.subtitleColor,
+            strokeEnabled: p.subtitleStroke,
+            strokeColor: p.subtitleStrokeColor,
+            strokeWidth: p.subtitleStrokeWidth * (previewSize / max(1, p.size)),
+            strokeOpacity: p.subtitleStrokeOpacity,
+            shadowEnabled: p.subtitleShadow,
+            shadowColor: p.subtitleShadowColor,
+            shadowOpacity: p.subtitleShadowOpacity,
+            shadowRadius: p.subtitleShadowRadius * (previewSize / max(1, p.size))
         )
+        let bg = previewLight ? Color(white: 0.94) : Color(red: 0.12, green: 0.10, blue: 0.16)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                sectionLabel("Preview")
+                Spacer()
+                Text("Background")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 2) {
+                    Button {
+                        previewLight = false
+                    } label: {
+                        Circle()
+                            .fill(Color(red: 0.12, green: 0.10, blue: 0.16))
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.28), lineWidth: 0.7))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule().fill(!previewLight ? Color(nsColor: .controlBackgroundColor) : .clear)
+                                    .shadow(color: .black.opacity(!previewLight ? 0.18 : 0), radius: 1, y: 0.5)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Preview on dark background")
+                    .accessibilityLabel("Dark preview background")
 
-        sectionLabel("Font")
-        HStack(spacing: 8) {
-            Text("Preset")
-                .font(.system(size: 12))
-                .frame(width: 72, alignment: .leading)
-            PresetPopUpButton(selection: presetBinding)
+                    Button {
+                        previewLight = true
+                    } label: {
+                        Circle()
+                            .fill(Color(white: 0.94))
+                            .frame(width: 10, height: 10)
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.28), lineWidth: 0.7))
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 3)
+                            .background(
+                                Capsule().fill(previewLight ? Color(nsColor: .controlBackgroundColor) : .clear)
+                                    .shadow(color: .black.opacity(previewLight ? 0.18 : 0), radius: 1, y: 0.5)
+                            )
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Preview on light background")
+                    .accessibilityLabel("Light preview background")
+                }
+                .padding(2)
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
+            }
+
+            SubtitleTextView(style: previewStyle)
+                .padding(-previewStyle.shadowPad)
+                .padding(.horizontal, p.subtitleBackground > 0 ? 12 : 8)
+                .padding(.vertical, p.subtitleBackground > 0 ? 5 : 4)
+                .background {
+                    if p.subtitleBackground > 0 {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(p.subtitleBackgroundColor.color.opacity(p.subtitleBackground))
+                    }
+                }
+                .opacity(p.opacity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: p.subtitleAlignment.frame)
+                .padding(.horizontal, 10)
+                .frame(height: 58)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(bg)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.8)
+                        )
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+
+    private func collapsibleHeader(_ title: String, expanded: Binding<Bool>, trailing: (() -> AnyView)? = nil) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { expanded.wrappedValue.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 10)
+                    sectionLabel(title)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            if let trailing { trailing() }
+        }
+    }
+
+    @ViewBuilder private var subtitleControls: some View {
+        collapsibleHeader("Font & Preset", expanded: $showFont)
+        if showFont {
+            HStack(spacing: 6) {
+                Text("Preset")
+                    .lineLimit(1)
+                    .font(.system(size: 12))
+                    .frame(width: 72, alignment: .leading)
+                PresetPopUpButton(
+                    selection: presetChoiceBinding,
+                    customPresets: player.prefs.customPresets
+                )
                 .frame(maxWidth: .infinity)
                 .frame(height: 22)
-        }
-        fontPicker($player.prefs.subtitleFont)
-        weightPicker($player.prefs.subtitleWeight)
-        HStack(spacing: 12) {
-            Toggle("Italic", isOn: $player.prefs.subtitleItalic)
-                .toggleStyle(.checkbox)
-            Toggle("Uppercase", isOn: $player.prefs.subtitleUppercase)
-                .toggleStyle(.checkbox)
-            Spacer()
-        }
-        .font(.system(size: 12))
-        .controlSize(.small)
-
-        HStack(spacing: 8) {
-            Text("Align")
-                .font(.system(size: 12))
-                .frame(width: 72, alignment: .leading)
-            Picker("Alignment", selection: $player.prefs.subtitleAlignment) {
-                ForEach(LyricAlignment.allCases, id: \.self) { alignment in
-                    Text(alignment.rawValue).tag(alignment)
+                Button {
+                    presetName = ""
+                    savingPreset.toggle()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(IconHoverStyle())
+                .help("Save current style as preset")
+                .accessibilityLabel("Save preset")
+                if let activeCustom = player.prefs.activeCustomPreset {
+                    Button {
+                        player.deleteCustomPreset(activeCustom)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(IconHoverStyle())
+                    .help("Delete preset “\(activeCustom.name)”")
+                    .accessibilityLabel("Delete custom preset")
                 }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            if savingPreset {
+                HStack(spacing: 6) {
+                    TextField("Preset name", text: $presetName)
+                        .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
+                        .onSubmit { commitNewPreset() }
+                    Button("Save") { commitNewPreset() }
+                        .controlSize(.small)
+                        .disabled(presetName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Cancel") { savingPreset = false }
+                        .controlSize(.small)
+                }
+            }
+            fontPicker($player.prefs.subtitleFont)
+            weightPicker($player.prefs.subtitleWeight)
+            HStack(spacing: 12) {
+                Toggle("Italic", isOn: $player.prefs.subtitleItalic)
+                    .toggleStyle(.checkbox)
+                Toggle("Uppercase", isOn: $player.prefs.subtitleUppercase)
+                    .toggleStyle(.checkbox)
+                Spacer()
+            }
+            .font(.system(size: 12))
             .controlSize(.small)
-        }
 
-        slider("Size", $player.prefs.size, 14...72, 1, unit: "pt", decimals: 0)
-        slider("Spacing", $player.prefs.subtitleTracking, -2...8, 0.2, unit: "pt", decimals: 1, signed: true)
-        slider("Height", $player.prefs.elevation, 0...1, 0.01, unit: "%", scale: 100, decimals: 0)
-
-        Divider()
-        sectionLabel("Color & Backdrop")
-        colorRow("Text color", colorBinding($player.prefs.subtitleColor))
-        slider("Opacity", $player.prefs.opacity, 0.15...1, 0.05, unit: "%", scale: 100, decimals: 0)
-        slider("Backdrop", $player.prefs.subtitleBackground, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
-        if player.prefs.subtitleBackground > 0 {
-            colorRow("Bg color", colorBinding($player.prefs.subtitleBackgroundColor))
-        }
-
-        Divider()
-        HStack {
-            sectionLabel("Border")
-            Spacer()
-            Toggle("", isOn: $player.prefs.subtitleStroke)
-                .toggleStyle(.switch)
-                .controlSize(.mini)
+            HStack(spacing: 8) {
+                Text("Align")
+                    .font(.system(size: 12))
+                    .frame(width: 72, alignment: .leading)
+                Picker("Alignment", selection: $player.prefs.subtitleAlignment) {
+                    ForEach(LyricAlignment.allCases, id: \.self) { alignment in
+                        Text(alignment.rawValue).tag(alignment)
+                    }
+                }
+                .pickerStyle(.segmented)
                 .labelsHidden()
-                .accessibilityLabel("Enable subtitle border")
+                .controlSize(.small)
+            }
+
+            slider("Size", $player.prefs.size, 14...72, 1, unit: "pt", decimals: 0)
+            slider("Spacing", $player.prefs.subtitleTracking, -2...8, 0.2, unit: "pt", decimals: 1, signed: true)
         }
-        if player.prefs.subtitleStroke {
+
+        Divider()
+        collapsibleHeader("Placement", expanded: $showPlacement)
+        if showPlacement {
+            HStack(spacing: 8) {
+                Text("Display")
+                    .lineLimit(1)
+                    .font(.system(size: 12))
+                    .frame(width: 72, alignment: .leading)
+                DisplayPopUpButton(selection: $player.prefs.subtitleDisplay)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 22)
+            }
+            slider("Height", $player.prefs.elevation, 0...1, 0.01, unit: "%", scale: 100, decimals: 0)
+            slider("Margin", $player.prefs.subtitleMargin, 0...240, 2, unit: "pt", decimals: 0)
+            Toggle(isOn: $player.prefs.subtitleDrag) {
+                Text("Drag on screen")
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .help("Temporarily disable click-through so you can drag the subtitle vertically")
+        }
+
+        Divider()
+        collapsibleHeader("Color & Backdrop", expanded: $showColor)
+        if showColor {
+            colorRow("Text color", colorBinding($player.prefs.subtitleColor))
+            slider("Opacity", $player.prefs.opacity, 0.15...1, 0.05, unit: "%", scale: 100, decimals: 0)
+            slider("Backdrop", $player.prefs.subtitleBackground, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
+            if player.prefs.subtitleBackground > 0 {
+                colorRow("Bg color", colorBinding($player.prefs.subtitleBackgroundColor))
+            }
+        }
+
+        Divider()
+        collapsibleHeader("Border", expanded: $showBorder) {
+            AnyView(
+                Toggle("", isOn: $player.prefs.subtitleStroke)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .accessibilityLabel("Enable subtitle border")
+            )
+        }
+        if showBorder && player.prefs.subtitleStroke {
             colorRow("Color", colorBinding($player.prefs.subtitleStrokeColor))
             slider("Width", $player.prefs.subtitleStrokeWidth, 0.5...8, 0.5, unit: "pt", decimals: 1)
             slider("Opacity", $player.prefs.subtitleStrokeOpacity, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
         }
 
         Divider()
-        HStack {
-            sectionLabel("Shadow")
-            Spacer()
-            Toggle("", isOn: $player.prefs.subtitleShadow)
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
-                .accessibilityLabel("Enable subtitle shadow")
+        collapsibleHeader("Shadow", expanded: $showShadow) {
+            AnyView(
+                Toggle("", isOn: $player.prefs.subtitleShadow)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .accessibilityLabel("Enable subtitle shadow")
+            )
         }
-        if player.prefs.subtitleShadow {
+        if showShadow && player.prefs.subtitleShadow {
             colorRow("Color", colorBinding($player.prefs.subtitleShadowColor))
             slider("Opacity", $player.prefs.subtitleShadowOpacity, 0...1, 0.05, unit: "%", scale: 100, decimals: 0)
             slider("Blur", $player.prefs.subtitleShadowRadius, 0...20, 1, unit: "pt", decimals: 0)
         }
+    }
+
+    private func commitNewPreset() {
+        let trimmed = presetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        player.saveCustomPreset(named: trimmed)
+        presetName = ""
+        savingPreset = false
     }
 
     @ViewBuilder private var widgetControls: some View {
@@ -458,22 +749,72 @@ struct SettingsView: View {
     }
 
     private var timingLabel: String {
-        String(format: "%+.1f s", abs(player.prefs.offset) < 0.05 ? 0 : player.prefs.offset)
+        let value = player.prefs.effectiveOffset(for: player.track)
+        let base = String(format: "%+.1f s", abs(value) < 0.05 ? 0 : value)
+        return player.prefs.trackOffset(for: player.track) != nil ? "\(base) •" : base
     }
 
     private var timing: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let currentTrack = player.track
+        let key = currentTrack.map { Preferences.trackKey(for: $0) }
+        let isTrackScope = timingScope == .track && key != nil
+        let activeBinding = Binding<Double>(
+            get: {
+                if isTrackScope, let key {
+                    return player.prefs.trackOffsets[key] ?? player.prefs.offset
+                }
+                return player.prefs.offset
+            },
+            set: { next in
+                if isTrackScope, let key {
+                    player.prefs.trackOffsets[key] = next
+                } else {
+                    player.prefs.offset = next
+                }
+            }
+        )
+        let hasTrackOverride = key.map { player.prefs.trackOffsets[$0] != nil } ?? false
+        return VStack(alignment: .leading, spacing: 10) {
             back
-            Text("If lyrics appear late, move the slider to the right. Applies to all songs and displays.")
-                .font(.system(size: 12))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            slider("Offset", $player.prefs.offset, -4...4, 0.1, unit: "s", decimals: 1, signed: true)
+            if let currentTrack {
+                Picker("Scope", selection: $timingScope) {
+                    ForEach(TimingScope.allCases, id: \.self) { scope in
+                        Text(scope.rawValue).tag(scope)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .controlSize(.small)
+
+                if isTrackScope {
+                    Text("Custom timing for “\(currentTrack.title)” — \(currentTrack.artist).")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("If lyrics appear late, move the slider to the right. Applies to all songs without a custom offset.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text("If lyrics appear late, move the slider to the right. Applies to all songs and displays.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            slider("Offset", activeBinding, -4...4, 0.1, unit: "s", decimals: 1, signed: true)
                 .padding(.vertical, 2)
             HStack {
-                Button("Reset timing") { player.prefs.offset = 0 }
-                    .controlSize(.small)
-                    .disabled(abs(player.prefs.offset) < 0.05)
+                if isTrackScope, let key {
+                    Button("Use global") { player.prefs.trackOffsets.removeValue(forKey: key) }
+                        .controlSize(.small)
+                        .disabled(!hasTrackOverride)
+                } else {
+                    Button("Reset timing") { player.prefs.offset = 0 }
+                        .controlSize(.small)
+                        .disabled(abs(player.prefs.offset) < 0.05)
+                }
                 Spacer()
                 previewButton
             }
@@ -489,13 +830,16 @@ struct SettingsView: View {
 
     private var playbackStatus: some View {
         HStack(spacing: 8) {
-            Text(player.preview ? "Sample lyrics" : player.status)
+            Text(player.preview ? "Sample lyrics" : (player.suppressedByApp ? "Hidden for \(player.suppressedAppName ?? "app")" : player.status))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if player.preview {
                 Button("End") { player.togglePreview() }
+                    .buttonStyle(.link)
+            } else if player.suppressedByApp, let id = player.frontmostBundleID {
+                Button("Show here") { player.toggleHiddenApp(id) }
                     .buttonStyle(.link)
             } else if player.denied {
                 Button("Settings") {
@@ -723,8 +1067,97 @@ private struct NativeSegmentedControl: NSViewRepresentable {
     }
 }
 
+private struct DisplayPopUpButton: NSViewRepresentable {
+    @Binding var selection: String
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.controlSize = .small
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        button.cell?.lineBreakMode = .byTruncatingTail
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setAccessibilityLabel("Subtitle display")
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = context.coordinator
+        context.coordinator.button = button
+        button.menu = menu
+        rebuild(button, selected: selection)
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.selection = $selection
+        context.coordinator.button = button
+        rebuild(button, selected: selection)
+    }
+
+    fileprivate static func populate(_ menu: NSMenu, selected: String) {
+        menu.removeAllItems()
+        let modes: [(String, String)] = [
+            ("Primary display", DisplayCatalog.primary),
+            ("Active screen", DisplayCatalog.active),
+            ("All displays", DisplayCatalog.all),
+        ]
+        for (title, value) in modes {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.representedObject = value
+            menu.addItem(item)
+        }
+        let connected = DisplayCatalog.connected()
+        if !connected.isEmpty {
+            menu.addItem(.separator())
+            for display in connected {
+                let title = display.isMain ? "\(display.name) (Primary)" : display.name
+                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                item.representedObject = display.id
+                menu.addItem(item)
+            }
+        }
+        let known = Set(modes.map(\.1) + connected.map(\.id))
+        if !known.contains(selected) {
+            menu.addItem(.separator())
+            let missing = NSMenuItem(title: "Disconnected display (Primary)", action: nil, keyEquivalent: "")
+            missing.representedObject = selected
+            missing.isEnabled = false
+            menu.addItem(missing)
+        }
+    }
+
+    private func rebuild(_ button: NSPopUpButton, selected: String) {
+        guard let menu = button.menu else { return }
+        Self.populate(menu, selected: selected)
+        if let match = button.itemArray.first(where: { ($0.representedObject as? String) == selected }) {
+            button.select(match)
+        }
+    }
+
+    final class Coordinator: NSObject, NSMenuDelegate {
+        var selection: Binding<String>
+        weak var button: NSPopUpButton?
+        init(selection: Binding<String>) { self.selection = selection }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            DisplayPopUpButton.populate(menu, selected: selection.wrappedValue)
+            if let match = button?.itemArray.first(where: { ($0.representedObject as? String) == selection.wrappedValue }) {
+                button?.select(match)
+            }
+        }
+
+        @objc func changed(_ sender: NSPopUpButton) {
+            guard let id = sender.selectedItem?.representedObject as? String else { return }
+            selection.wrappedValue = id
+        }
+    }
+}
+
 private struct PresetPopUpButton: NSViewRepresentable {
-    @Binding var selection: SubtitlePreset?
+    @Binding var selection: SettingsView.PresetChoice?
+    var customPresets: [CustomSubtitlePreset]
 
     func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
 
@@ -739,43 +1172,54 @@ private struct PresetPopUpButton: NSViewRepresentable {
         button.setAccessibilityLabel("Subtitle preset")
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for preset in SubtitlePreset.allCases {
-            let item = NSMenuItem(title: preset.rawValue, action: nil, keyEquivalent: "")
-            item.representedObject = preset
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let custom = NSMenuItem(title: "Custom", action: nil, keyEquivalent: "")
-        custom.isEnabled = false
-        menu.addItem(custom)
         button.menu = menu
-        select(button, value: selection)
+        rebuild(button, value: selection, customPresets: customPresets)
         return button
     }
 
     func updateNSView(_ button: NSPopUpButton, context: Context) {
         context.coordinator.selection = $selection
-        select(button, value: selection)
+        rebuild(button, value: selection, customPresets: customPresets)
     }
 
-    private func select(_ button: NSPopUpButton, value: SubtitlePreset?) {
+    private func rebuild(_ button: NSPopUpButton, value: SettingsView.PresetChoice?, customPresets: [CustomSubtitlePreset]) {
+        guard let menu = button.menu else { return }
+        menu.removeAllItems()
+        for preset in SubtitlePreset.allCases {
+            let item = NSMenuItem(title: preset.rawValue, action: nil, keyEquivalent: "")
+            item.representedObject = SettingsView.PresetChoice.builtin(preset)
+            menu.addItem(item)
+        }
+        if !customPresets.isEmpty {
+            menu.addItem(.separator())
+            for preset in customPresets {
+                let item = NSMenuItem(title: preset.name, action: nil, keyEquivalent: "")
+                item.representedObject = SettingsView.PresetChoice.custom(preset.id)
+                menu.addItem(item)
+            }
+        }
+        menu.addItem(.separator())
+        let custom = NSMenuItem(title: "Custom", action: nil, keyEquivalent: "")
+        custom.isEnabled = false
+        menu.addItem(custom)
+
         let target: NSMenuItem?
         if let value {
-            target = button.itemArray.first { ($0.representedObject as? SubtitlePreset) == value }
+            target = button.itemArray.first { ($0.representedObject as? SettingsView.PresetChoice) == value }
         } else {
             target = button.itemArray.first { $0.title == "Custom" }
         }
-        if let target, button.selectedItem !== target {
+        if let target {
             button.select(target)
         }
     }
 
     final class Coordinator: NSObject {
-        var selection: Binding<SubtitlePreset?>
-        init(selection: Binding<SubtitlePreset?>) { self.selection = selection }
+        var selection: Binding<SettingsView.PresetChoice?>
+        init(selection: Binding<SettingsView.PresetChoice?>) { self.selection = selection }
         @objc func changed(_ sender: NSPopUpButton) {
-            guard let preset = sender.selectedItem?.representedObject as? SubtitlePreset else { return }
-            selection.wrappedValue = preset
+            guard let choice = sender.selectedItem?.representedObject as? SettingsView.PresetChoice else { return }
+            selection.wrappedValue = choice
         }
     }
 }

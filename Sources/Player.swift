@@ -77,6 +77,100 @@ enum LyricAlignment: String, Codable, CaseIterable {
     }
 }
 
+struct SubtitleStyleData: Codable, Equatable {
+    var font: String = ""
+    var weight: LyricWeight = .semibold
+    var italic: Bool = false
+    var uppercase: Bool = false
+    var tracking: Double = -0.4
+    var color: RGBColor = .white
+    var background: Double = 0.0
+    var backgroundColor: RGBColor = .black
+    var stroke: Bool = false
+    var strokeColor: RGBColor = .black
+    var strokeWidth: Double = 2.5
+    var strokeOpacity: Double = 0.95
+    var shadow: Bool = true
+    var shadowColor: RGBColor = .black
+    var shadowOpacity: Double = 0.85
+    var shadowRadius: Double = 6.0
+
+    static func capture(from prefs: Preferences) -> SubtitleStyleData {
+        SubtitleStyleData(
+            font: prefs.subtitleFont,
+            weight: prefs.subtitleWeight,
+            italic: prefs.subtitleItalic,
+            uppercase: prefs.subtitleUppercase,
+            tracking: prefs.subtitleTracking,
+            color: prefs.subtitleColor,
+            background: prefs.subtitleBackground,
+            backgroundColor: prefs.subtitleBackgroundColor,
+            stroke: prefs.subtitleStroke,
+            strokeColor: prefs.subtitleStrokeColor,
+            strokeWidth: prefs.subtitleStrokeWidth,
+            strokeOpacity: prefs.subtitleStrokeOpacity,
+            shadow: prefs.subtitleShadow,
+            shadowColor: prefs.subtitleShadowColor,
+            shadowOpacity: prefs.subtitleShadowOpacity,
+            shadowRadius: prefs.subtitleShadowRadius
+        )
+    }
+
+    func apply(to prefs: inout Preferences) {
+        prefs.subtitleFont = font
+        prefs.subtitleWeight = weight
+        prefs.subtitleItalic = italic
+        prefs.subtitleUppercase = uppercase
+        prefs.subtitleTracking = tracking
+        prefs.subtitleColor = color
+        prefs.subtitleBackground = background
+        prefs.subtitleBackgroundColor = backgroundColor
+        prefs.subtitleStroke = stroke
+        prefs.subtitleStrokeColor = strokeColor
+        prefs.subtitleStrokeWidth = strokeWidth
+        prefs.subtitleStrokeOpacity = strokeOpacity
+        prefs.subtitleShadow = shadow
+        prefs.subtitleShadowColor = shadowColor
+        prefs.subtitleShadowOpacity = shadowOpacity
+        prefs.subtitleShadowRadius = shadowRadius
+    }
+
+    func matches(_ prefs: Preferences) -> Bool {
+        prefs.subtitleFont == font &&
+            prefs.subtitleWeight == weight &&
+            prefs.subtitleItalic == italic &&
+            prefs.subtitleUppercase == uppercase &&
+            abs(prefs.subtitleTracking - tracking) < 0.05 &&
+            prefs.subtitleColor.roughlyEquals(color) &&
+            abs(prefs.subtitleBackground - background) < 0.01 &&
+            (prefs.subtitleBackground == 0 || prefs.subtitleBackgroundColor.roughlyEquals(backgroundColor)) &&
+            prefs.subtitleStroke == stroke &&
+            (!prefs.subtitleStroke || (
+                prefs.subtitleStrokeColor.roughlyEquals(strokeColor) &&
+                abs(prefs.subtitleStrokeWidth - strokeWidth) < 0.05 &&
+                abs(prefs.subtitleStrokeOpacity - strokeOpacity) < 0.01
+            )) &&
+            prefs.subtitleShadow == shadow &&
+            (!prefs.subtitleShadow || (
+                prefs.subtitleShadowColor.roughlyEquals(shadowColor) &&
+                abs(prefs.subtitleShadowOpacity - shadowOpacity) < 0.01 &&
+                abs(prefs.subtitleShadowRadius - shadowRadius) < 0.1
+            ))
+    }
+}
+
+struct CustomSubtitlePreset: Codable, Equatable, Identifiable {
+    var id: UUID
+    var name: String
+    var style: SubtitleStyleData
+
+    init(id: UUID = UUID(), name: String, style: SubtitleStyleData) {
+        self.id = id
+        self.name = name
+        self.style = style
+    }
+}
+
 enum SubtitlePreset: String, CaseIterable {
     case classic = "Default"
     case outlined = "Outlined"
@@ -237,6 +331,82 @@ struct RGBColor: Codable, Equatable {
     }
 }
 
+struct DisplayInfo: Equatable, Identifiable {
+    let id: String
+    let name: String
+    let isMain: Bool
+    let screen: NSScreen
+}
+
+enum DisplayCatalog {
+    static let primary = ""
+    static let active = "active"
+    static let all = "all"
+
+    static func displayID(for screen: NSScreen) -> CGDirectDisplayID? {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    static func identifier(for screen: NSScreen) -> String {
+        guard let id = displayID(for: screen) else { return screen.localizedName }
+        if let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() {
+            return CFUUIDCreateString(nil, uuid) as String
+        }
+        return "display-\(id)"
+    }
+
+    static func connected() -> [DisplayInfo] {
+        let screens = NSScreen.screens
+        var nameCounts: [String: Int] = [:]
+        var seen: [String: Int] = [:]
+        for screen in screens {
+            nameCounts[screen.localizedName, default: 0] += 1
+        }
+        return screens.enumerated().map { index, screen in
+            let base = screen.localizedName
+            let label: String
+            if (nameCounts[base] ?? 0) > 1 {
+                let n = (seen[base] ?? 0) + 1
+                seen[base] = n
+                label = "\(base) (\(n))"
+            } else {
+                label = base
+            }
+            return DisplayInfo(
+                id: identifier(for: screen),
+                name: label,
+                isMain: index == 0,
+                screen: screen
+            )
+        }
+    }
+
+    static func screen(at point: NSPoint, in displays: [DisplayInfo]) -> NSScreen? {
+        displays.first { $0.screen.frame.contains(point) }?.screen ?? displays.first?.screen
+    }
+
+    static func resolve(
+        for setting: String,
+        in displays: [DisplayInfo] = connected(),
+        mouseLocation: NSPoint = NSEvent.mouseLocation
+    ) -> [NSScreen] {
+        guard !displays.isEmpty else { return [] }
+        switch setting {
+        case primary:
+            return [displays[0].screen]
+        case active:
+            return [screen(at: mouseLocation, in: displays)].compactMap { $0 }
+        case all:
+            return displays.map(\.screen)
+        default:
+            if let match = displays.first(where: { $0.id == setting }) {
+                return [match.screen]
+            }
+            return [displays[0].screen]
+        }
+    }
+}
+
 enum FontCatalog {
     static let preferred = ["Avenir Next", "Charter", "Georgia", "Helvetica Neue", "Menlo", "SF Mono"]
 
@@ -303,12 +473,18 @@ struct Preferences: Codable, Equatable {
     var subtitleTracking = -0.4
     var subtitleAlignment: LyricAlignment = .center
     var subtitleUppercase = false
+    var subtitleDisplay = DisplayCatalog.primary
+    var subtitleMargin = 12.0
+    var subtitleDrag = false
     var subtitleBackground = 0.0
     var subtitleBackgroundColor: RGBColor = .black
     var subtitleStroke = false
     var subtitleStrokeColor: RGBColor = .black
     var subtitleStrokeWidth = 2.5
     var subtitleStrokeOpacity = 0.95
+    var customPresets: [CustomSubtitlePreset] = []
+    var trackOffsets: [String: Double] = [:]
+    var hiddenApps: [String] = []
 
     // Widget customization
     var widgetFont = ""
@@ -349,12 +525,18 @@ struct Preferences: Codable, Equatable {
         subtitleTracking = try c.decodeIfPresent(Double.self, forKey: .subtitleTracking) ?? -0.4
         subtitleAlignment = try c.decodeIfPresent(LyricAlignment.self, forKey: .subtitleAlignment) ?? .center
         subtitleUppercase = try c.decodeIfPresent(Bool.self, forKey: .subtitleUppercase) ?? false
+        subtitleDisplay = try c.decodeIfPresent(String.self, forKey: .subtitleDisplay) ?? DisplayCatalog.primary
+        subtitleMargin = try c.decodeIfPresent(Double.self, forKey: .subtitleMargin) ?? 12.0
+        subtitleDrag = try c.decodeIfPresent(Bool.self, forKey: .subtitleDrag) ?? false
         subtitleBackground = try c.decodeIfPresent(Double.self, forKey: .subtitleBackground) ?? 0.0
         subtitleBackgroundColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleBackgroundColor) ?? .black
         subtitleStroke = try c.decodeIfPresent(Bool.self, forKey: .subtitleStroke) ?? false
         subtitleStrokeColor = try c.decodeIfPresent(RGBColor.self, forKey: .subtitleStrokeColor) ?? .black
         subtitleStrokeWidth = try c.decodeIfPresent(Double.self, forKey: .subtitleStrokeWidth) ?? 2.5
         subtitleStrokeOpacity = try c.decodeIfPresent(Double.self, forKey: .subtitleStrokeOpacity) ?? 0.95
+        customPresets = try c.decodeIfPresent([CustomSubtitlePreset].self, forKey: .customPresets) ?? []
+        trackOffsets = try c.decodeIfPresent([String: Double].self, forKey: .trackOffsets) ?? [:]
+        hiddenApps = try c.decodeIfPresent([String].self, forKey: .hiddenApps) ?? []
 
         widgetFont = try c.decodeIfPresent(String.self, forKey: .widgetFont) ?? ""
         widgetSize = try c.decodeIfPresent(Double.self, forKey: .widgetSize) ?? size
@@ -380,6 +562,26 @@ struct Preferences: Codable, Equatable {
         SubtitlePreset.allCases.first { $0.matches(self) }
     }
 
+    var activeCustomPreset: CustomSubtitlePreset? {
+        guard activeSubtitlePreset == nil else { return nil }
+        return customPresets.first { $0.style.matches(self) }
+    }
+
+    static func trackKey(for track: Track) -> String {
+        let title = track.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let artist = track.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return "\(title)|\(artist)"
+    }
+
+    func trackOffset(for track: Track?) -> Double? {
+        guard let track else { return nil }
+        return trackOffsets[Self.trackKey(for: track)]
+    }
+
+    func effectiveOffset(for track: Track?) -> Double {
+        trackOffset(for: track) ?? offset
+    }
+
     mutating func resetSubtitle() {
         size = 25.0
         opacity = 1.0
@@ -395,6 +597,9 @@ struct Preferences: Codable, Equatable {
         subtitleTracking = -0.4
         subtitleAlignment = .center
         subtitleUppercase = false
+        subtitleDisplay = DisplayCatalog.primary
+        subtitleMargin = 12.0
+        subtitleDrag = false
         subtitleBackground = 0.0
         subtitleBackgroundColor = .black
         subtitleStroke = false
@@ -442,10 +647,20 @@ struct Preferences: Codable, Equatable {
     @Published private(set) var canRetry = false
     @Published var barStatus = "Waiting for playback"
     @Published var hidden = false { didSet { refresh?() } }
+    @Published var frontmostBundleID: String? { didSet { refresh?() } }
     var refresh: (() -> Void)?
     var track: Track? { playback?.track }
     var isPlaying: Bool { playback?.playing == true }
-    var active: Bool { isPlaying && !hidden }
+    var suppressedByApp: Bool {
+        guard !preview, let frontmostBundleID else { return false }
+        return prefs.hiddenApps.contains(frontmostBundleID)
+    }
+    var suppressedAppName: String? {
+        guard suppressedByApp, let frontmostBundleID else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: frontmostBundleID).first?.localizedName
+            ?? frontmostBundleID
+    }
+    var active: Bool { isPlaying && !hidden && !suppressedByApp }
     var text: String {
         if let current, !timeline.lines[current].text.isEmpty { return timeline.lines[current].text }
         return track.map { "\($0.title)  ·  \($0.artist)" } ?? notice
@@ -468,12 +683,45 @@ struct Preferences: Codable, Equatable {
     private var polling: Task<Void, Never>?
     private var clock: Timer?
     private var generation = 0
+    private var workspaceObserver: NSObjectProtocol?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         prefs = (defaults.data(forKey: "preferences").flatMap {
             try? JSONDecoder().decode(Preferences.self, from: $0)
         }) ?? Preferences()
+    }
+
+    func cycleMode() {
+        switch prefs.mode {
+        case .subtitle: prefs.mode = .widget
+        case .widget: prefs.mode = .off
+        case .off: prefs.mode = .subtitle
+        }
+        hidden = false
+    }
+
+    func saveCustomPreset(named rawName: String) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let style = SubtitleStyleData.capture(from: prefs)
+        if let index = prefs.customPresets.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            prefs.customPresets[index].style = style
+        } else {
+            prefs.customPresets.append(CustomSubtitlePreset(name: name, style: style))
+        }
+    }
+
+    func deleteCustomPreset(_ preset: CustomSubtitlePreset) {
+        prefs.customPresets.removeAll { $0.id == preset.id }
+    }
+
+    func toggleHiddenApp(_ bundleID: String) {
+        if let idx = prefs.hiddenApps.firstIndex(of: bundleID) {
+            prefs.hiddenApps.remove(at: idx)
+        } else {
+            prefs.hiddenApps.append(bundleID)
+        }
     }
 
     func start() {
@@ -484,6 +732,21 @@ struct Preferences: Codable, Equatable {
         }
         RunLoop.main.add(timer, forMode: .common)
         clock = timer
+        if let currentFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+           currentFront != Bundle.main.bundleIdentifier {
+            frontmostBundleID = currentFront
+        }
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+            MainActor.assumeIsolated {
+                self?.frontmostBundleID = id
+            }
+        }
         poll()
     }
 
@@ -572,7 +835,7 @@ struct Preferences: Codable, Equatable {
         if preview && time >= playback.track.duration {
             self.playback = Playback(track: playback.track, position: 0, playing: true)
         }
-        let index = timeline.index(at: (preview ? time.truncatingRemainder(dividingBy: playback.track.duration) : time) + prefs.offset)
+        let index = timeline.index(at: (preview ? time.truncatingRemainder(dividingBy: playback.track.duration) : time) + prefs.effectiveOffset(for: playback.track))
         if index != current { current = index }
         refresh?()
     }
@@ -584,14 +847,14 @@ struct Preferences: Codable, Equatable {
         hidden = false
         if preview {
             notice = "Preview"
-            let sample = Track(title: "Selepas Hujan", artist: "Senada", album: "", duration: 18)
+            let sample = Track(title: "Sample Track", artist: "Senada", album: "", duration: 18)
             playback = Playback(track: sample, position: 4, playing: true)
             timeline = Timeline("""
-            [00:00.00]Gerimis reda di kaca
-            [00:03.50]Kita pulang lewat senja
-            [00:07.00]Menitipkan sisa cerita
-            [00:10.50]Di kursi belakang kota
-            [00:14.00]Sebelum lampu padam
+            [00:00.00]First line of sample lyrics
+            [00:03.50]Sample text to check font and border
+            [00:07.00]The quick brown fox jumps over the lazy dog
+            [00:10.50]Check contrast on light and dark screens
+            [00:14.00]Final line before the preview loops
             """)
             ready = true
         } else {

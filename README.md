@@ -14,13 +14,13 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 
 ## Features
 
-- **Subtitle mode**: Transparent, click-through lyrics overlay with customizable font family, weight/style, italic, uppercase, alignment, size (`14–72 pt`), letter spacing, opacity, optional backdrop pill, drop shadow (toggle, color, opacity, blur), and vertical position.
+- **Subtitle mode**: Transparent, click-through lyrics overlay with built-in and custom saved presets (`Default`, `Outlined`, `Cinema`, `Pill`, `Lembayung`), font family, weight/style, italic, uppercase, alignment, size (`14–72 pt`), letter spacing, opacity, optional backdrop pill with color, crisp outer text border (toggle, color, width `0.5–8 pt`, opacity), drop shadow (toggle, color, opacity, blur), horizontal margin (`0–240 pt`), optional drag-on-screen positioning, vertical position, and **multi-monitor support** (`Primary display`, `Active screen`, `All displays`, or a specific monitor).
 - **Widget mode**: Floating, resizable lyrics panel with album artwork, playback controls, customizable font family, weight/style, italic, independent text size (`14–48 pt`), text color (or automatic contrast), opacity, background opacity, width (`280–960 pt`), height (`150–640 pt` or auto), and drag-to-move positioning.
 - **Cross-app Touch Bar lyrics**: Keep synced lyrics on your Touch Bar even when Desktop display is set to **Off** and as you switch apps (requires a Mac with a Touch Bar). Customize font family, text size (`11–22 pt`), text color, and playback buttons.
-- **Native menu bar popover**: Adapts to system Light and Dark appearance with native macOS controls.
-- **Global shortcut**: Press `Control + Option + L` to hide or show lyrics across displays. Pausing Spotify automatically hides the overlay and releases the Touch Bar.
-- **Lyric timing offset**: Adjust global sync offset from `-4.0 s` to `+4.0 s` when lyrics run early or late.
-- **Local preview mode**: Test appearance and timing with the built-in sample track (*Selepas Hujan*) without changing Spotify playback.
+- **Native menu bar popover**: Adapts to system Light and Dark appearance with native macOS controls, direct numeric input beside every slider, collapsible Subtitle sections with a live mini-preview (`Background` dark/light swatch switch), and a quick **Preset** switcher on the main popover.
+- **Global shortcuts & auto-hide**: Press `Control + Option + L` to hide or show lyrics, and `Control + Option + M` to cycle Desktop mode (`Subtitle → Widget → Off`). Pausing Spotify automatically hides the overlay and releases the Touch Bar, and **Hide in apps** lets you auto-hide lyrics for specific foreground apps.
+- **Lyric timing offset**: Adjust global sync offset (`-4.0 s` to `+4.0 s`) or set a per-song timing override when a track runs early or late.
+- **Local preview mode**: Test appearance and timing with the built-in sample track (*Sample Track*) without changing Spotify playback.
 
 ## Requirements
 
@@ -46,7 +46,7 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 
 Prebuilt Apple Silicon (`arm64`) releases are available on [GitHub Releases](https://github.com/algavania/senada/releases/latest).
 
-1. Download `Senada-1.1.0-arm64.zip` and unzip it.
+1. Download `Senada-1.2.0-arm64.zip` and unzip it.
 2. Move `Senada.app` to `/Applications` or `~/Applications`.
 3. Because release builds are **ad-hoc signed** (`-`), macOS Gatekeeper may block the first launch. Open it via **System Settings → Privacy & Security → Open Anyway** (or run `xattr -dr com.apple.quarantine /Applications/Senada.app`).
 

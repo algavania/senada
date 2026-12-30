@@ -6,6 +6,7 @@ import Carbon.HIToolbox
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let settings = NSPopover()
     private var hotKey: EventHotKeyRef?
+    private var modeHotKey: EventHotKeyRef?
     private let player = Player()
     private let diagnostics = CommandLine.arguments.contains("--diagnostics")
     private var lastState = ""
@@ -61,20 +62,39 @@ import Carbon.HIToolbox
     private func registerShortcut() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         let context = Unmanaged.passUnretained(player).toOpaque()
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, data in
-            guard let data else { return OSStatus(eventNotHandledErr) }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, data in
+            guard let data, let event else { return OSStatus(eventNotHandledErr) }
+            var pressed = EventHotKeyID()
+            let status = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &pressed
+            )
+            guard status == noErr else { return status }
             MainActor.assumeIsolated {
-                Unmanaged<Player>.fromOpaque(data).takeUnretainedValue().hidden.toggle()
+                let player = Unmanaged<Player>.fromOpaque(data).takeUnretainedValue()
+                if pressed.id == 2 {
+                    player.cycleMode()
+                } else {
+                    player.hidden.toggle()
+                }
             }
             return noErr
         }, 1, &spec, context, nil)
-        let id = EventHotKeyID(signature: 0x534E4441, id: 1) // "SNDA"
-        RegisterEventHotKey(UInt32(kVK_ANSI_L), UInt32(controlKey | optionKey), id, GetApplicationEventTarget(), 0, &hotKey)
+        let toggleID = EventHotKeyID(signature: 0x534E4441, id: 1) // "SNDA"
+        RegisterEventHotKey(UInt32(kVK_ANSI_L), UInt32(controlKey | optionKey), toggleID, GetApplicationEventTarget(), 0, &hotKey)
+        let modeID = EventHotKeyID(signature: 0x534E4441, id: 2)
+        RegisterEventHotKey(UInt32(kVK_ANSI_M), UInt32(controlKey | optionKey), modeID, GetApplicationEventTarget(), 0, &modeHotKey)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         touch.dismiss()
         if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let modeHotKey { UnregisterEventHotKey(modeHotKey) }
     }
 }
 

@@ -44,6 +44,15 @@ import AppKit
         check(legacy.width == 420 && legacy.widgetHeight == nil, "Legacy width preserved and height auto")
         check(legacy.subtitleColor == .white && legacy.subtitleShadow && legacy.touchColor == .lavender, "New fields use defaults")
         check(!legacy.subtitleStroke && legacy.subtitleStrokeColor == .black && legacy.subtitleStrokeWidth == 2.5 && legacy.subtitleStrokeOpacity == 0.95 && legacy.subtitleBackgroundColor == .black, "Border & backdrop color fields default safely")
+        check(legacy.subtitleDisplay == DisplayCatalog.primary, "Legacy subtitleDisplay defaults to primary")
+        check(legacy.subtitleMargin == 12.0 && !legacy.subtitleDrag && legacy.customPresets.isEmpty && legacy.trackOffsets.isEmpty && legacy.hiddenApps.isEmpty, "New UX fields default safely")
+        let connected = DisplayCatalog.connected()
+        if !connected.isEmpty {
+            check(DisplayCatalog.resolve(for: DisplayCatalog.primary, in: connected).count == 1, "Primary display resolves to one screen")
+            check(DisplayCatalog.resolve(for: DisplayCatalog.active, in: connected).count == 1, "Active screen resolves to one screen")
+            check(DisplayCatalog.resolve(for: DisplayCatalog.all, in: connected).count == connected.count, "All displays resolves to all screens")
+            check(DisplayCatalog.resolve(for: "DISCONNECTED-UUID", in: connected).first === connected[0].screen, "Disconnected display falls back to primary")
+        }
         var presetCheck = Preferences()
         for preset in SubtitlePreset.allCases {
             preset.apply(to: &presetCheck)
@@ -61,12 +70,42 @@ import AppKit
         check(NumericValueField.parse("-10", range: 14...72, scale: 1, decimals: 0) == 14, "Parse clamps lower bound")
         check(NumericValueField.parse("abc", range: 14...72, scale: 1, decimals: 0) == nil, "Parse rejects non-numeric")
         check(NumericValueField.parse("  ", range: 14...72, scale: 1, decimals: 0) == nil, "Parse rejects empty")
+        // Verify custom presets, per-track offset, hidden apps, and cycleMode
+        player.prefs.resetSubtitle()
+        SubtitlePreset.outlined.apply(to: &player.prefs)
+        player.prefs.subtitleStrokeWidth = 3.5
+        player.saveCustomPreset(named: "Work Light")
+        check(player.prefs.customPresets.count == 1 && player.prefs.activeCustomPreset?.name == "Work Light", "Custom preset saves and matches")
+        player.prefs.resetSubtitle()
+        check(player.prefs.customPresets.count == 1, "Reset subtitle keeps custom presets")
+        if let saved = player.prefs.customPresets.first {
+            player.deleteCustomPreset(saved)
+            check(player.prefs.customPresets.isEmpty, "Custom preset deletes cleanly")
+        }
+        let sampleTrack = Track(title: "Sample Track", artist: "Senada", album: "", duration: 18)
+        player.prefs.offset = 0.2
+        check(abs(player.prefs.effectiveOffset(for: sampleTrack) - 0.2) < 0.001, "Track uses global offset when unset")
+        player.prefs.trackOffsets[Preferences.trackKey(for: sampleTrack)] = -0.7
+        check(abs(player.prefs.effectiveOffset(for: sampleTrack) + 0.7) < 0.001, "Track uses per-track offset override")
+        player.prefs.hiddenApps = ["com.example.TestApp"]
+        player.frontmostBundleID = "com.example.TestApp"
+        check(player.suppressedByApp, "Hidden app suppresses lyrics outside preview")
+        player.frontmostBundleID = nil
+        player.prefs.hiddenApps = []
+        player.prefs.mode = .subtitle
+        player.cycleMode(); check(player.prefs.mode == .widget, "cycleMode subtitle -> widget")
+        player.cycleMode(); check(player.prefs.mode == .off, "cycleMode widget -> off")
+        player.cycleMode(); check(player.prefs.mode == .subtitle, "cycleMode off -> subtitle")
         let roundTrip = try! JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(legacy))
         check(roundTrip == legacy, "Preferences JSON round-trip")
         if CommandLine.arguments.contains("--render") {
             player.togglePreview()
             player.prefs.mode = .widget
             snapshot(.main, "settings")
+            player.prefs.mode = .subtitle
+            SubtitlePreset.outlined.apply(to: &player.prefs)
+            snapshot(.main, "settings-subtitle")
+            SubtitlePreset.classic.apply(to: &player.prefs)
             snapshot(.appearance, "appearance-subtitle", styleTab: .subtitle)
             snapshot(.appearance, "appearance-widget", styleTab: .widget)
             snapshot(.appearance, "appearance-touch", styleTab: .touch)

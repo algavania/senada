@@ -129,7 +129,7 @@ private struct DesktopBlur: NSViewRepresentable {
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
-private struct SubtitleStyle: Equatable {
+struct SubtitleStyle: Equatable {
     let text: String
     let fontFamily: String
     let fontSize: CGFloat
@@ -401,7 +401,7 @@ private struct SubtitleCanvasLayout: Layout {
     }
 }
 
-private struct SubtitleTextView: View {
+struct SubtitleTextView: View {
     let style: SubtitleStyle
 
     var body: some View {
@@ -475,8 +475,15 @@ struct Overlay: View {
                         .fill(prefs.subtitleBackgroundColor.color.opacity(prefs.subtitleBackground))
                 }
             }
+            .overlay {
+                if prefs.subtitleDrag {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .overlay { DragSurface().help("Drag vertically to reposition") }
+                }
+            }
             .frame(maxWidth: .infinity, alignment: prefs.subtitleAlignment.frame)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, prefs.subtitleMargin)
             .id(text)
             .transition(.opacity)
     }
@@ -621,51 +628,85 @@ struct Overlay: View {
     private let player: Player
     private let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
+    private var extraPanels: [NSPanel] = []
     private var moving = false
     private var resizing = false
     private var placing = false
     private var previous: Preferences?
+    private var lastScreenIDs: [String] = []
     var window: NSPanel { panel }
 
     init(_ player: Player) {
         self.player = player
         super.init()
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.isReleasedWhenClosed = false
+        configure(panel, primary: true)
+        NotificationCenter.default.addObserver(self, selector: #selector(reposition),
+                                              name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleSpaceOrAppChange),
+                                                          name: NSWorkspace.didActivateApplicationNotification, object: nil)
+    }
+
+    private func configure(_ target: NSPanel, primary: Bool) {
+        target.isOpaque = false
+        target.backgroundColor = .clear
+        target.hasShadow = false
+        target.hidesOnDeactivate = false
+        target.level = .floating
+        target.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        target.isReleasedWhenClosed = false
+        target.ignoresMouseEvents = true
         let overlay = Overlay(
             player: player,
-            onResizeStart: { [weak self] in self?.resizing = true },
-            onResizeEnd: { [weak self] frame in
+            onResizeStart: primary ? { [weak self] in self?.resizing = true } : nil,
+            onResizeEnd: primary ? { [weak self] frame in
                 guard let self else { return }
                 self.resizing = false
                 self.persistWidgetFrame(frame)
-            }
+            } : nil
         )
-        panel.contentView = NSHostingView(rootView: overlay)
-        panel.delegate = self
-        NotificationCenter.default.addObserver(self, selector: #selector(reposition),
-                                              name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        target.contentView = NSHostingView(rootView: overlay)
+        if primary { target.delegate = self }
+    }
+
+    @objc private func handleSpaceOrAppChange() {
+        guard player.active, player.prefs.mode == .subtitle, player.prefs.subtitleDisplay == DisplayCatalog.active else { return }
+        update()
+    }
+
+    private func hideExtraPanels() {
+        for extra in extraPanels { extra.orderOut(nil) }
+        extraPanels.removeAll()
+    }
+
+    private func targetScreens(for prefs: Preferences) -> [NSScreen] {
+        guard prefs.mode == .subtitle else {
+            return NSScreen.screens.first.map { [$0] } ?? []
+        }
+        return DisplayCatalog.resolve(for: prefs.subtitleDisplay)
     }
 
     func update() {
         let p = player.prefs
         guard player.active && p.mode != .off else {
             if panel.isVisible { panel.orderOut(nil) }
+            hideExtraPanels()
             previous = nil
+            lastScreenIDs = []
             return
         }
-        if previous?.mode != p.mode ||
+        let screens = targetScreens(for: p)
+        let screenIDs = screens.map { DisplayCatalog.identifier(for: $0) }
+        if screenIDs != lastScreenIDs ||
+            previous?.mode != p.mode ||
             previous?.size != p.size ||
             previous?.width != p.width ||
             previous?.widgetSize != p.widgetSize ||
             previous?.widgetHeight != p.widgetHeight ||
             previous?.elevation != p.elevation ||
             previous?.origin != p.origin ||
+            previous?.subtitleDisplay != p.subtitleDisplay ||
+            previous?.subtitleDrag != p.subtitleDrag ||
+            previous?.subtitleMargin != p.subtitleMargin ||
             previous?.subtitleShadow != p.subtitleShadow ||
             previous?.subtitleShadowRadius != p.subtitleShadowRadius ||
             previous?.subtitleStroke != p.subtitleStroke ||
@@ -674,28 +715,42 @@ struct Overlay: View {
             reposition()
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
+        if p.mode == .subtitle {
+            for extra in extraPanels where !extra.isVisible {
+                extra.orderFrontRegardless()
+            }
+        }
+    }
+
+    private func subtitleFrame(on screen: NSScreen, prefs p: Preferences) -> NSRect {
+        let area = screen.visibleFrame
+        let extraShadow = p.subtitleShadow ? max(0.0, p.subtitleShadowRadius * 2.2 + 4.0) : 0.0
+        let extraStroke = p.subtitleStroke ? max(0.0, p.subtitleStrokeWidth * 2.0 + 4.0) : 0.0
+        let extraPill = p.subtitleBackground > 0 ? 16.0 : 0.0
+        let height: CGFloat = CGFloat(p.size * 3.0 + 24.0 + extraShadow + extraStroke + extraPill)
+        let width = min(1160.0, area.width * 0.9)
+        return NSRect(x: area.midX - width / 2.0,
+                      y: area.minY + (area.height - height) * CGFloat(p.elevation),
+                      width: width, height: height).integral
     }
 
     @objc private func reposition() {
-        guard !moving, !resizing, let screen = NSScreen.screens.first else { return }
+        guard !moving, !resizing else { return }
         let p = player.prefs
+        let screens = targetScreens(for: p)
+        guard let primaryScreen = screens.first else { return }
         previous = p
+        lastScreenIDs = screens.map { DisplayCatalog.identifier(for: $0) }
         placing = true
         defer { placing = false }
         let isWidget = p.mode == .widget
-        panel.ignoresMouseEvents = !isWidget
+        panel.ignoresMouseEvents = isWidget ? false : !p.subtitleDrag
         if isWidget {
+            hideExtraPanels()
             panel.styleMask.insert(.resizable)
             panel.minSize = NSSize(width: Preferences.defaultWidgetMinWidth, height: Preferences.defaultWidgetMinHeight)
             panel.maxSize = NSSize(width: Preferences.defaultWidgetMaxWidth, height: Preferences.defaultWidgetMaxHeight)
-        } else {
-            panel.styleMask.remove(.resizable)
-            panel.minSize = .zero
-            panel.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        }
-        var area = screen.visibleFrame
-        let frame: NSRect
-        if isWidget {
+            var area = primaryScreen.visibleFrame
             let size = NSSize(width: p.width, height: p.resolvedWidgetHeight)
             var origin = p.origin ?? NSPoint(x: area.maxX - size.width - 24, y: area.minY + 28)
             let rect = NSRect(origin: origin, size: size)
@@ -704,17 +759,30 @@ struct Overlay: View {
             }
             origin.x = max(area.minX, min(area.maxX - size.width, origin.x))
             origin.y = max(area.minY, min(area.maxY - size.height, origin.y))
-            frame = NSRect(origin: origin, size: size)
+            panel.setFrame(NSRect(origin: origin, size: size).integral, display: true)
         } else {
-            let extraShadow = p.subtitleShadow ? max(0.0, p.subtitleShadowRadius * 2.2 + 4.0) : 0.0
-            let extraStroke = p.subtitleStroke ? max(0.0, p.subtitleStrokeWidth * 2.0 + 4.0) : 0.0
-            let extraPill = p.subtitleBackground > 0 ? 16.0 : 0.0
-            let height: CGFloat = CGFloat(p.size * 3.0 + 24.0 + extraShadow + extraStroke + extraPill)
-            let width = min(1160.0, area.width * 0.9)
-            frame = NSRect(x: area.midX - width / 2.0, y: area.minY + (area.height - height) * CGFloat(p.elevation),
-                           width: width, height: height)
+            panel.styleMask.remove(.resizable)
+            panel.minSize = .zero
+            panel.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+            panel.setFrame(subtitleFrame(on: primaryScreen, prefs: p), display: true)
+
+            let additional = Array(screens.dropFirst())
+            while extraPanels.count > additional.count {
+                extraPanels.removeLast().orderOut(nil)
+            }
+            while extraPanels.count < additional.count {
+                let extra = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                    backing: .buffered, defer: false)
+                configure(extra, primary: false)
+                extraPanels.append(extra)
+            }
+            for (extra, screen) in zip(extraPanels, additional) {
+                extra.setFrame(subtitleFrame(on: screen, prefs: p), display: true)
+                if player.active && p.mode == .subtitle && !extra.isVisible {
+                    extra.orderFrontRegardless()
+                }
+            }
         }
-        panel.setFrame(frame.integral, display: true)
     }
 
     private func persistWidgetFrame(_ frame: NSRect) {
@@ -733,9 +801,23 @@ struct Overlay: View {
 
     func windowWillMove(_ notification: Notification) { moving = !placing && !resizing }
     func windowDidMove(_ notification: Notification) {
-        guard !placing && !resizing && player.prefs.mode == .widget else { return }
+        guard !placing && !resizing else { return }
         moving = false
-        if player.prefs.origin != panel.frame.origin { player.prefs.origin = panel.frame.origin }
+        if player.prefs.mode == .widget {
+            if player.prefs.origin != panel.frame.origin { player.prefs.origin = panel.frame.origin }
+        } else if player.prefs.mode == .subtitle && player.prefs.subtitleDrag {
+            guard let screen = DisplayCatalog.resolve(for: player.prefs.subtitleDisplay).first else { return }
+            let area = screen.visibleFrame
+            let height = panel.frame.height
+            let travel = max(1, area.height - height)
+            let nextElevation = min(1, max(0, Double((panel.frame.minY - area.minY) / travel)))
+            if abs(nextElevation - player.prefs.elevation) > 0.005 {
+                var next = player.prefs
+                next.elevation = (nextElevation * 100).rounded() / 100
+                previous = next
+                player.prefs = next
+            }
+        }
     }
     func windowWillStartLiveResize(_ notification: Notification) { resizing = !placing }
     func windowDidEndLiveResize(_ notification: Notification) {
