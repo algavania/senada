@@ -34,13 +34,13 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 1. Launch **Spotify Desktop** and **Senada**.
 2. Grant Automation permission when macOS prompts so Senada can read playback state and control Spotify. You can change this later in **System Settings → Privacy & Security → Automation → Senada → Spotify**.
 3. Click the **S** icon in the menu bar:
-   - Choose **Off**, **Subtitle**, or **Widget** under **Desktop**.
+   - Choose **Off**, **Subtitle**, or **Widget** under **Desktop** (or press `⌃⌥M` to cycle modes). When **Subtitle** is active, use the quick **Preset** switcher right below.
    - Toggle **Touch Bar** independently (it works even when Desktop is **Off**).
-   - Open **Appearance** to switch between **Subtitle**, **Widget**, and **Touch Bar** tabs and customize fonts, styles, colors, shadows, opacity, backdrop, and dimensions (with a per-tab **Reset** button).
-   - Open **Lyric timing** to shift sync offset if lyrics appear early or late.
+   - Open **Appearance** to switch between **Subtitle**, **Widget**, and **Touch Bar** tabs and customize presets (including saving custom presets), fonts, styles, colors, border, shadows, opacity, backdrop color, horizontal margin, display monitor, and dimensions (with direct numeric input beside every slider and a per-tab **Reset** button).
+   - Open **Lyric timing** to shift sync offset globally (**All songs**) or override it for the current track (**This song**).
    - Click **Hide lyrics** (`⌃⌥L`) to toggle all lyric displays.
-   - Open the gear menu for **Preview lyrics**, **Touch Bar playback buttons**, playback controls, and **Quit Senada** (`⌘Q`).
-4. In **Widget** mode, drag the track title or cover art to reposition the panel, and drag the edges or bottom-right corner handle to resize it.
+   - Open the gear menu for **Preview lyrics**, **Touch Bar playback buttons**, **Cycle desktop mode** (`⌃⌥M`), **Hide in apps**, playback controls, and **Quit Senada** (`⌘Q`).
+4. In **Widget** mode, drag the track title or cover art to reposition the panel, and drag the edges or bottom-right corner handle to resize it. In **Subtitle** mode, enable **Drag on screen** under **Placement** to adjust vertical height by dragging directly.
 
 ## Download
 
