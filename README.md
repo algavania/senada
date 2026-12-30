@@ -4,9 +4,11 @@ A native macOS menu bar app for displaying synced Spotify Desktop lyrics while y
 
 ## Screenshots
 
-| Popover (Light) | Popover (Dark) |
+The popover automatically follows **macOS System Settings → Appearance** (no manual theme switch inside the app).
+
+| Popover (System Light) | Popover (System Dark) |
 | :---: | :---: |
-| ![Senada menu bar popover in Light mode](docs/popover-light.png) | ![Senada menu bar popover in Dark mode](docs/popover-dark.png) |
+| ![Senada menu bar popover in macOS Light mode](docs/popover-light.png) | ![Senada menu bar popover in macOS Dark mode](docs/popover-dark.png) |
 
 ![Senada floating Widget mode](docs/widget.png)
 
